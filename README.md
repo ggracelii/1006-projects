@@ -32,7 +32,7 @@ The app doesn't send any email. All times are stored in UTC and displayed in Ame
 | Frontend | React 19, Vite, TypeScript, React Router, TanStack Query. A static single-page app. |
 | Backend | Supabase: Postgres, Auth (Google), Storage. There is no server code of our own. |
 | Security | Row-level security on every table (`supabase/migrations/…_security.sql`). Helper functions live in a `private` schema that the API doesn't expose. Multi-step writes go through RPCs (`…_functions.sql`). |
-| Files | A private `submissions` bucket. Files are read through 10-minute signed URLs. Limits: `.ipynb`, `.py` and `.zip` up to 10 MB each, and 20 files per group. |
+| Files | A private `submissions` bucket. Files are read through 10-minute signed URLs. Limits: `.ipynb`, `.py`, `.zip`, `.pdf`, `.md` and `.csv` up to 10 MB each, and 20 files per group. |
 
 Sign-up is limited to the roster. A trigger on `auth.users` rejects any account whose email isn't in `roster`, so a stranger with a Google account can't get in.
 
@@ -84,6 +84,8 @@ Do all of this while signed in as the **course Google account**, not a personal 
      supabase db push
      ```
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
+
+   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has all four migrations, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
 4. **Turn on Google sign-in.**
    1. In Google Cloud Console (course account), create a project. Under *OAuth consent screen*, choose External and add the `openid`, `email` and `profile` scopes. Publish the app: test mode only allows listed test users.
@@ -132,12 +134,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
 4. Deploy. `vercel.json` rewrites every path to `index.html`, so deep links like `/groups/…` work on reload.
 5. Add the final Vercel URL to Supabase *Site URL* and *Redirect URLs* (step 5 above). Then sign in once to confirm the OAuth round trip.
 
-**Licensing caveat:** Vercel's Hobby plan is for "personal, non-commercial" use. A course tool used by ~320 people is a gray area. If that's a concern, the same build runs unchanged on:
-
-- **Cloudflare Pages** (free, commercial use allowed): build `npm run build`, output `dist`, same env vars.
-- **Netlify** (free tier): same settings.
-
-`public/_redirects` already handles single-page app routing on both of these.
+**Licensing:** Vercel Hobby is limited to non-commercial use. This is an unpaid course tool, so it qualifies. If that ever changes, the same build runs unchanged on Cloudflare Pages or Netlify: build `npm run build`, output `dist`, same env vars. `public/_redirects` already handles single-page app routing on both.
 
 ## Import CSV formats
 
@@ -184,7 +181,6 @@ How the import behaves:
 ## Open questions (from the plan)
 
 - Does Columbia's Google Workspace allow this OAuth app? This decides Google versus password sign-in.
-- Hosting: Vercel Hobby (licensing gray area) or Cloudflare Pages.
 - The exact rubric items and points. The seed has a 4-item placeholder.
 - Whether the group thread should be on at launch. It is on, and it's harmless if unused.
 
