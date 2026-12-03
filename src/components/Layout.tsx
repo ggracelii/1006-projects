@@ -68,32 +68,35 @@ export function Layout() {
             )}
           </nav>
           <div className="whoami">
-            <span className="name">{profile?.preferred_name || profile?.email}</span>
-            <button type="button" className="link" onClick={() => signOut()}>
-              Sign out
-            </button>
+            <span className="name">{subject?.readOnly ? subject.name : profile?.preferred_name || profile?.email}</span>
+            {!subject?.readOnly && (
+              <button type="button" className="link" onClick={() => signOut()}>
+                Sign out
+              </button>
+            )}
           </div>
         </div>
       </header>
       <main>
-        {subject?.readOnly && (
-          <div className="banner info" role="status">
-            <span>
-              Viewing as <strong>{subject.name}</strong> ({subject.email}, {subject.role}). Read-only.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                viewAs(null);
-                navigate('/admin/people');
-              }}
-            >
-              Stop viewing as
-            </button>
-          </div>
-        )}
         <Outlet />
       </main>
+      {subject?.readOnly && (
+        <div className="view-as-pill" role="status">
+          <span>
+            Viewing as <strong>{subject.name}</strong> · {subject.role} · read-only
+          </span>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              viewAs(null);
+              navigate('/admin/people');
+            }}
+          >
+            Return to admin
+          </button>
+        </div>
+      )}
     </>
   );
 }

@@ -19,7 +19,7 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
   - set availability windows in bulk
   - edit the rubric
   - reassign TAs and move students
-  - "View as" any user (read-only)
+  - "View as" any student or TA: the app looks exactly as it does for them (read-only), with a "Return to admin" button in the corner
   - read the audit log
   - export scores to CSV
   - export and then delete student data at the end of the semester

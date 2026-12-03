@@ -474,9 +474,17 @@ export function AdminWindows() {
   const subject = useSubject();
   const isAdmin = subject.role === 'admin';
   const canEdit = !subject.readOnly;
+  // Admin viewing as a TA: RLS would return every group, so narrow to that TA's groups.
+  const narrowTo = isAdmin ? null : subject.email;
   const groupsQ = useQuery({
-    queryKey: ['allGroups'],
-    queryFn: async () => must(await supabase.from('groups').select('id,name').order('name')) as { id: string; name: string }[],
+    queryKey: ['windowGroups', narrowTo],
+    queryFn: async () => {
+      if (!narrowTo) return must(await supabase.from('groups').select('id,name').order('name')) as { id: string; name: string }[];
+      const rows = must(await supabase.from('ta_assignments').select('groups(id,name)').eq('ta_email', narrowTo)) as unknown as {
+        groups: { id: string; name: string } | null;
+      }[];
+      return rows.flatMap((r) => (r.groups ? [r.groups] : [])).sort((a, b) => a.name.localeCompare(b.name));
+    },
   });
   const windowsQ = useQuery({
     queryKey: ['allWindows'],
