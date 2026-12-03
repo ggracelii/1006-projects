@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
-import { downloadText, toCsv } from '../lib/csv';
-import { exportRows, type RubricItem, type ScoreRow } from '../lib/grading';
+import { downloadText } from '../lib/csv';
+import { scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
+import { downloadXlsx } from '../lib/xlsx';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
 import { fmtDateTime, fromNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
@@ -48,18 +49,20 @@ export function Dashboard() {
   const scheduled = rows.filter((r) => r.meeting_starts).length;
   const submitted = rows.filter((r) => r.sheet_status === 'submitted').length;
 
-  const exportCsv = async () => {
+  const exportScores = async () => {
     setExporting(true);
     setExportErr(null);
     try {
-      const [roster, members, sheets, scores, rubric, profiles] = await Promise.all([
+      const [roster, members, sheets, scores, rubric, profiles, meetings] = await Promise.all([
         fetchAll<{ email: string; uni: string; legal_name: string; role: Role }>('roster'),
         fetchAll<{ group_id: string; email: string }>('group_members'),
         fetchAll<{ id: string; group_id: string; status: string }>('score_sheets'),
         fetchAll<ScoreRow>('scores'),
         fetchAll<RubricItem>('rubric_items'),
         fetchAll<{ email: string; preferred_name: string | null }>('profiles', 'email,preferred_name'),
+        fetchAll<{ group_id: string; starts_at: string }>('meetings', 'group_id,starts_at'),
       ]);
+      const meetingOf = new Map(meetings.map((m) => [m.group_id, m.starts_at]));
       const groupOf = new Map(members.map((m) => [m.email, m.group_id]));
       const ov = new Map(rows.map((r) => [r.group_id, r]));
       const sheetOf = new Map(sheets.map((s) => [s.group_id, s]));
@@ -78,10 +81,11 @@ export function Dashboard() {
             ta: g?.tas.map((t) => t.name).join('; ') ?? '',
             sheetId: sh?.id ?? null,
             sheetStatus: sh?.status ?? 'not_started',
+            review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
           };
         })
         .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
-      downloadText(`engi1006-scores-${today()}.csv`, toCsv(exportRows(students, rubric, scores)));
+      downloadXlsx(`engi1006-scores-${today()}.xlsx`, scoreSheetRows(students, rubric, scores), 'Scores');
     } catch (e) {
       setExportErr(e);
     } finally {
@@ -93,8 +97,8 @@ export function Dashboard() {
     <>
       <div className="page-head">
         <h1>Dashboard</h1>
-        <button type="button" onClick={exportCsv} disabled={exporting}>
-          {exporting ? 'Exporting…' : 'Export scores CSV'}
+        <button type="button" onClick={exportScores} disabled={exporting}>
+          {exporting ? 'Exporting…' : 'Export scores (.xlsx)'}
         </button>
       </div>
       <ErrorMsg error={exportErr} />

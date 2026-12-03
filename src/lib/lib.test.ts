@@ -6,7 +6,8 @@ import { parseCsv, toCsv } from './csv';
 import { previewImport } from './importRoster';
 import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
-import { exportRows, type RubricItem } from './grading';
+import { scoreSheetRows, type RubricItem } from './grading';
+import { buildXlsx, crc32 } from './xlsx';
 
 describe('time zones', () => {
   it('converts New York wall time to UTC in winter (EST, UTC-5)', () => {
@@ -197,32 +198,36 @@ describe('notebook', () => {
   });
 });
 
-describe('grading export', () => {
-  it('computes totals per student', () => {
+describe('score spreadsheet', () => {
+  it('has UNI, TA, review date, each item and total', () => {
     const items: RubricItem[] = [
       { id: 'w1', section: 'written_code', title: 'Correctness', description: null, max_points: 10, sort: 1 },
       { id: 'r1', section: 'code_review', title: 'Explains', description: null, max_points: 5, sort: 1 },
     ];
-    const rows = exportRows(
+    const base = { name: '', group: 'G1', ta: 'Tom', sheetStatus: 'submitted', review: 'Mon Dec 14, 3:00 PM' };
+    const rows = scoreSheetRows(
       [
-        { uni: 'a1', name: 'Ann', email: 'a@columbia.edu', group: 'G1', ta: 'T', sheetId: 's1', sheetStatus: 'submitted' },
-        { uni: 'b1', name: 'Bo', email: 'b@columbia.edu', group: 'G1', ta: 'T', sheetId: 's1', sheetStatus: 'submitted' },
+        { ...base, uni: 'a1', email: 'a@columbia.edu', sheetId: 's1' },
+        { ...base, uni: 'c1', email: 'c@columbia.edu', sheetId: null, review: '' },
       ],
       items,
       [
         { sheet_id: 's1', rubric_item_id: 'w1', student_email: null, points: 8, comment: null },
         { sheet_id: 's1', rubric_item_id: 'r1', student_email: 'a@columbia.edu', points: 4, comment: null },
-        { sheet_id: 's1', rubric_item_id: 'r1', student_email: 'b@columbia.edu', points: 5, comment: null },
       ],
     );
-    expect(rows[0].slice(6)).toEqual([
-      'written_code_total',
-      'code_review_total',
-      'overall_total',
-      'written: Correctness',
-      'review: Explains',
+    expect(rows[0]).toEqual(['UNI', 'TA', 'Review date', 'Correctness (/10)', 'Explains (/5)', 'Total']);
+    expect(rows[1]).toEqual(['a1', 'Tom', 'Mon Dec 14, 3:00 PM', 8, 4, 12]);
+    expect(rows[2]).toEqual(['c1', 'Tom', '', null, null, null]);
+  });
+
+  it('writes a zip with the sheet', () => {
+    expect(crc32(new TextEncoder().encode('123456789'))).toBe(0xcbf43926);
+    const z = buildXlsx([
+      ['UNI', 'Total'],
+      ['a1', 12],
     ]);
-    expect(rows[1].slice(6)).toEqual([8, 4, 12, 8, 4]);
-    expect(rows[2].slice(6)).toEqual([8, 5, 13, 8, 5]);
+    expect([z[0], z[1], z[2], z[3]]).toEqual([0x50, 0x4b, 3, 4]);
+    expect(new TextDecoder().decode(z)).toContain('<v>12</v>');
   });
 });

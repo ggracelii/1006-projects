@@ -1,4 +1,4 @@
-// Score sheet totals and CSV export rows.
+// Score sheet totals and the score spreadsheet rows.
 
 export interface RubricItem {
   id: string;
@@ -44,8 +44,8 @@ export interface ExportStudent {
   sheetStatus: string;
 }
 
-/** One row per student: UNI, name, group, TA, written total, review total, overall, then each item's points. */
-export function exportRows(students: ExportStudent[], items: RubricItem[], scores: ScoreRow[]) {
+/** Spreadsheet export: UNI, TA, review date, one column per rubric item (follows the rubric), total. */
+export function scoreSheetRows(students: (ExportStudent & { review: string })[], items: RubricItem[], scores: ScoreRow[]) {
   const sorted = sortRubric(items);
   const bySheet = new Map<string, Map<string, ScoreRow>>();
   for (const s of scores) {
@@ -53,27 +53,15 @@ export function exportRows(students: ExportStudent[], items: RubricItem[], score
     m.set(scoreKey(s.rubric_item_id, s.student_email), s);
     bySheet.set(s.sheet_id, m);
   }
-  const header = [
-    'uni',
-    'name',
-    'email',
-    'group',
-    'ta',
-    'sheet_status',
-    'written_code_total',
-    'code_review_total',
-    'overall_total',
-    ...sorted.map((i) => `${i.section === 'written_code' ? 'written' : 'review'}: ${i.title}`),
-  ];
+  const header = ['UNI', 'TA', 'Review date', ...sorted.map((i) => `${i.title} (/${Number(i.max_points)})`), 'Total'];
   const rows = students.map((st) => {
     const m = (st.sheetId && bySheet.get(st.sheetId)) || new Map<string, ScoreRow>();
-    const w = writtenTotal(sorted, m);
-    const r = reviewTotal(sorted, m, st.email);
-    const itemPoints = sorted.map((i) => {
-      const s = m.get(scoreKey(i.id, i.section === 'written_code' ? null : st.email));
-      return s?.points ?? '';
+    const points = sorted.map((i) => {
+      const p = m.get(scoreKey(i.id, i.section === 'written_code' ? null : st.email))?.points;
+      return p === null || p === undefined ? null : Number(p);
     });
-    return [st.uni, st.name, st.email, st.group, st.ta, st.sheetStatus, w, r, w + r, ...itemPoints];
+    const total = points.some((p) => p !== null) ? writtenTotal(sorted, m) + reviewTotal(sorted, m, st.email) : null;
+    return [st.uni, st.ta, st.review, ...points, total];
   });
   return [header, ...rows];
 }
