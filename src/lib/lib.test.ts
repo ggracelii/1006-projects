@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fmtDateTime, fmtRange, fromNyInput, nyToUtc, toNyInput } from './time';
 import { bestSlots, buildGrid, type Person } from './slots';
 import { buildIcs, foldLine, googleCalendarUrl, icsEscape } from './calendar';
-import { parseCsv, toCsv } from './csv';
+import { parseCsv } from './csv';
 import { previewImport } from './importRoster';
 import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
@@ -119,9 +119,6 @@ describe('csv', () => {
       ['a', 'b'],
       ['x, y', 'say "hi"'],
     ]);
-  });
-  it('escapes and neutralises formulas', () => {
-    expect(toCsv([['=SUM(A1)', 'a,b', 3]])).toBe(`'=SUM(A1),"a,b",3\r\n`);
   });
 });
 

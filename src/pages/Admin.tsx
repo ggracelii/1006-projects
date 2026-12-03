@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
-import { downloadText } from '../lib/csv';
 import { scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
 import { downloadXlsx } from '../lib/xlsx';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
@@ -154,59 +153,7 @@ export function Dashboard() {
           {filtered.length === 0 ? <Empty>No groups match these filters.</Empty> : <GroupTable rows={filtered} showTa showTotals />}
         </>
       )}
-      <EndOfSemester />
     </>
-  );
-}
-
-function EndOfSemester() {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
-  const exportAll = async () => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const tables = [
-        'roster',
-        'profiles',
-        'groups',
-        'group_members',
-        'ta_assignments',
-        'availability_windows',
-        'availability',
-        'meetings',
-        'meeting_changes',
-        'submissions',
-        'rubric_items',
-        'score_sheets',
-        'scores',
-        'sheet_comments',
-        'messages',
-        'audit_log',
-      ];
-      const data: Record<string, unknown[]> = {};
-      for (const t of tables) data[t] = await fetchAll(t);
-      downloadText(
-        `engi1006-export-${today()}.json`,
-        JSON.stringify({ exported_at: new Date().toISOString(), ...data }, null, 2),
-        'application/json',
-      );
-    } catch (e) {
-      setErr(e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="section">
-      <h2>End of semester</h2>
-      <div className="row">
-        <button type="button" onClick={exportAll} disabled={busy}>
-          {busy ? 'Exporting…' : 'Export everything (JSON)'}
-        </button>
-      </div>
-      <ErrorMsg error={err} />
-    </div>
   );
 }
 

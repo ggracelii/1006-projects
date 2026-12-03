@@ -23,7 +23,6 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
   - reassign TAs and move students
   - "View as" any student or TA: the server treats the admin as that person for up to 2 hours, so they can do everything that person can (post, upload, fill in availability); a "Return to admin" button sits in the corner. Things done this way belong to that person; start/stop is in `audit_log` with the real admin. People who haven't signed in yet have no account, so they are shown read-only.
   - export scores to Excel (.xlsx): UNI, TA, review date, one column per rubric item, total
-  - export everything at the end of the semester (deleting student data is done separately, by hand)
 
 The app doesn't send any email. All times are stored in UTC and displayed in America/New_York.
 
@@ -185,7 +184,7 @@ How the import behaves:
   5. The TA grades and submits.
   6. An admin exports the scores spreadsheet.
 - [ ] Announce the URL to students.
-- [ ] After grades are final, go to Admin → Dashboard → End of semester and export the JSON. Delete student data separately.
+- [ ] After grades are final, export the scores spreadsheet from Admin → Dashboard. Delete student data separately.
 
 ## Open questions (from the plan)
 
