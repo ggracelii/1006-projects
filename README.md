@@ -88,7 +88,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
    > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has all four migrations, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
 4. **Turn on Google sign-in.**
-   1. In Google Cloud Console (course account), create a project. Under *OAuth consent screen*, choose External and add the `openid`, `email` and `profile` scopes. Publish the app: test mode only allows listed test users.
+   1. In Google Cloud Console (course account), create a project. Under *OAuth consent screen*, choose External and add the `openid`, `email` and `profile` scopes. Publish the app: test mode only allows listed test users (100 max). The *Publish app* button stays disabled until Branding has an application home page and a privacy policy link on an authorized domain, so publish after the first deploy.
    2. Under *Credentials*, create an OAuth client ID of type Web application. Set *Authorized redirect URI* to `https://YOUR-PROJECT-REF.supabase.co/auth/v1/callback`.
    3. In Supabase, go to Authentication → Providers → Google. Enable it and paste the client ID and secret.
 5. **Set the URLs.** In Authentication → URL Configuration:
