@@ -46,6 +46,7 @@ export function Layout() {
                 <NavLink to="/" end>
                   My groups
                 </NavLink>
+                <NavLink to="/windows">Windows</NavLink>
                 <NavLink to="/rubric">Rubric</NavLink>
                 <NavLink to="/profile">Profile</NavLink>
               </>

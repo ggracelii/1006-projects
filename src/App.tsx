@@ -60,7 +60,12 @@ function Routed() {
               <Route path="thread" element={<StudentThread />} />
             </>
           )}
-          {role === 'ta' && <Route index element={<MyGroups />} />}
+          {role === 'ta' && (
+            <>
+              <Route index element={<MyGroups />} />
+              <Route path="windows" element={<AdminWindows />} />
+            </>
+          )}
           {role === 'admin' && (
             <>
               <Route index element={<Dashboard />} />

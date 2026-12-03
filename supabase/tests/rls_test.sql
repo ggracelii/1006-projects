@@ -276,8 +276,33 @@ set role authenticated;
 select test.fails($$select public.import_roster('[]', '[]')$$, 'Admins only');
 select test.fails($$select public.delete_student_data('DELETE STUDENT DATA')$$, 'Admins only');
 select test.fails($$select public.reopen_score_sheet(test.gid(1))$$, 'Only an admin%');
-select test.fails($$select public.upsert_windows(null, '2026-12-14', '2026-12-23', '09:00', '21:00', 15, 30, null, now())$$, 'Admins only');
 reset role;
+
+-- ── TAs set windows for their own groups only ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+select test.fails($$select public.upsert_windows(array[test.gid(2)], '2026-12-14', '2026-12-23', '09:00', '21:00', 15, 30, null, now())$$, 'You can only set windows for your own groups');
+select test.fails($$select public.upsert_windows(array[test.gid(1), test.gid(2)], '2026-12-14', '2026-12-23', '09:00', '21:00', 15, 30, null, now())$$, 'You can only set windows for your own groups');
+do $t$ begin
+  assert public.upsert_windows(null, '2026-12-14', '2026-12-23', '10:00', '20:00', 15, 30, 'Mudd 1', '2026-12-12 23:59 America/New_York')
+    = (select count(*) from public.ta_assignments where ta_email = 'ta01@columbia.edu'), 'TA null = all own groups';
+  assert public.upsert_windows(array[test.gid(1)], '2026-12-15', '2026-12-16', '09:00', '12:00', 15, 30, null, now()) = 1, 'TA one group';
+end $t$;
+reset role;
+do $t$ begin
+  assert (select day_start from public.availability_windows where group_id = test.gid(1)) = '09:00', 'one-group update applied';
+  assert (select closes_at from public.availability_windows where group_id = test.gid(1)) <= now(), 'TA sets deadline';
+  assert not exists (select 1 from public.availability_windows w where w.default_location = 'Mudd 1'
+    and not exists (select 1 from public.ta_assignments t where t.group_id = w.group_id and t.ta_email = 'ta01@columbia.edu')),
+    'TA did not touch other groups';
+end $t$;
+rollback;
+select test.login('st001@columbia.edu');
+set role authenticated;
+select test.fails($$select public.upsert_windows(null, '2026-12-14', '2026-12-23', '09:00', '21:00', 15, 30, null, now())$$, 'Only TAs and admins%');
+reset role;
+\echo ok  TA windows
 
 -- ── anon gets nothing ──
 set role anon;

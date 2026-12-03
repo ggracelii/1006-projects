@@ -44,7 +44,6 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
         <div className="field">
           <label htmlFor="ce">Contact email</label>
           <input id="ce" type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
-          <div className="hint">Your group and TA can see this.</div>
         </div>
         <div className="field">
           <label htmlFor="pr">Pronouns (optional)</label>

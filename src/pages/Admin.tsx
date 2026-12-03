@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../lib/auth';
+import { useAuth, useSubject } from '../lib/auth';
 import { useOverview, useSettings } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
 import { downloadText, toCsv } from '../lib/csv';
@@ -468,8 +468,12 @@ export function AdminPeople() {
 
 // ───────────────────────── Windows ─────────────────────────
 
+/** Admins: every group. TAs: only the groups they TA (RLS and upsert_windows enforce this). */
 export function AdminWindows() {
   const qc = useQueryClient();
+  const subject = useSubject();
+  const isAdmin = subject.role === 'admin';
+  const canEdit = !subject.readOnly;
   const groupsQ = useQuery({
     queryKey: ['allGroups'],
     queryFn: async () => must(await supabase.from('groups').select('id,name').order('name')) as { id: string; name: string }[],
@@ -489,7 +493,7 @@ export function AdminWindows() {
       }>('availability_windows'),
   });
   const settingsQ = useSettings();
-  const sample = windowsQ.data?.[0];
+  const byGroup = new Map((windowsQ.data ?? []).map((w) => [w.group_id, w]));
   const [form, setForm] = useState({
     start_date: '2026-12-14',
     end_date: '2026-12-23',
@@ -558,138 +562,188 @@ export function AdminWindows() {
           {windowsQ.data?.length ?? 0} of {groupsQ.data?.length ?? 0} groups have a window
         </span>
       </div>
-      {sample && (
-        <p className="muted">
-          Current (first group): {sample.start_date} to {sample.end_date}, {sample.day_start.slice(0, 5)}–{sample.day_end.slice(0, 5)},{' '}
-          {sample.meeting_minutes}-minute meetings, fill by {fmtDateTime(sample.closes_at)}.
-        </p>
+      {groupsQ.data && groupsQ.data.length === 0 && <Empty>You aren't the TA for any groups yet.</Empty>}
+      {groupsQ.data && groupsQ.data.length > 0 && (
+        <details className="card" open={!isAdmin}>
+          <summary>
+            <strong>Current windows</strong>
+          </summary>
+          <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Group</th>
+                  <th>Days</th>
+                  <th>Hours</th>
+                  <th className="num">Meeting</th>
+                  <th>Fill by</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groupsQ.data.map((g) => {
+                  const w = byGroup.get(g.id);
+                  return (
+                    <tr key={g.id}>
+                      <td>{g.name}</td>
+                      {w ? (
+                        <>
+                          <td>
+                            {w.start_date} to {w.end_date}
+                          </td>
+                          <td>
+                            {w.day_start.slice(0, 5)}–{w.day_end.slice(0, 5)}
+                          </td>
+                          <td className="num">{w.meeting_minutes} min</td>
+                          <td>
+                            {fmtDateTime(w.closes_at)}
+                            {w.reopened && <span className="faint"> (reopened)</span>}
+                          </td>
+                        </>
+                      ) : (
+                        <td colSpan={4} className="muted">
+                          Not set
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
-      <div className="card">
-        <h2>Availability window</h2>
-        <p className="muted">
-          All times are Eastern. Saving overwrites the window for the chosen groups; availability already entered is kept.
-        </p>
-        <div className="inline-fields">
-          <div className="field">
-            <label htmlFor="w-sd">First day</label>
-            <input id="w-sd" type="date" value={form.start_date} onChange={set('start_date')} />
-          </div>
-          <div className="field">
-            <label htmlFor="w-ed">Last day</label>
-            <input id="w-ed" type="date" value={form.end_date} onChange={set('end_date')} />
-          </div>
-          <div className="field">
-            <label htmlFor="w-ds">Daily start</label>
-            <input id="w-ds" type="time" step={900} value={form.day_start} onChange={set('day_start')} />
-          </div>
-          <div className="field">
-            <label htmlFor="w-de">Daily end</label>
-            <input id="w-de" type="time" step={900} value={form.day_end} onChange={set('day_end')} />
-          </div>
-          <div className="field">
-            <label htmlFor="w-mm">Meeting length (min)</label>
-            <input id="w-mm" type="number" min={15} step={15} value={form.meeting_minutes} onChange={set('meeting_minutes')} />
-          </div>
-          <div className="field">
-            <label htmlFor="w-ca">Fill-by deadline</label>
-            <input id="w-ca" type="datetime-local" value={form.closes_at} onChange={set('closes_at')} />
-          </div>
-        </div>
-        <div className="field">
-          <label htmlFor="w-loc">Default location</label>
-          <input id="w-loc" type="text" value={form.location} onChange={set('location')} />
-        </div>
-        <fieldset style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
-          <legend style={{ fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.25rem' }}>Apply to</legend>
-          <label style={{ fontWeight: 400 }}>
-            <input type="radio" checked={scope === 'all'} onChange={() => setScope('all')} /> All groups
-          </label>
-          <label style={{ fontWeight: 400 }}>
-            <input type="radio" checked={scope === 'some'} onChange={() => setScope('some')} /> Chosen groups
-          </label>
-          {scope === 'some' && (
-            <div
-              style={{
-                maxHeight: 200,
-                overflowY: 'auto',
-                border: '1px solid var(--border)',
-                borderRadius: 5,
-                padding: '0.5rem',
-                marginTop: '0.5rem',
-                columns: '160px',
-              }}
-            >
-              {groupsQ.data?.map((g) => (
-                <label key={g.id} style={{ fontWeight: 400 }}>
-                  <input
-                    type="checkbox"
-                    checked={chosen.has(g.id)}
-                    onChange={(e) =>
-                      setChosen((prev) => {
-                        const n = new Set(prev);
-                        if (e.target.checked) n.add(g.id);
-                        else n.delete(g.id);
-                        return n;
-                      })
-                    }
-                  />{' '}
-                  {g.name}
-                </label>
-              ))}
+      {canEdit && (groupsQ.data?.length ?? 0) > 0 && (
+        <div className="card">
+          <h2>Availability window</h2>
+          <p className="muted">
+            All times are Eastern. Saving overwrites the window for the chosen groups; availability already entered is kept.
+          </p>
+          <div className="inline-fields">
+            <div className="field">
+              <label htmlFor="w-sd">First day</label>
+              <input id="w-sd" type="date" value={form.start_date} onChange={set('start_date')} />
             </div>
-          )}
-        </fieldset>
-        {!valid && <p className="error-text">Check the dates and hours; meeting length must be a multiple of 15 minutes.</p>}
-        <ConfirmButton
-          label="Save windows"
-          className="primary"
-          title="Save availability windows?"
-          body={
-            <p>
-              Sets {form.start_date} to {form.end_date}, {form.day_start}–{form.day_end}, {form.meeting_minutes}-minute meetings, fill by{' '}
-              {form.closes_at.replace('T', ' ')} for <strong>{count} groups</strong>.
-            </p>
-          }
-          confirmLabel={`Save for ${count} groups`}
-          disabled={!valid || count === 0}
-          onConfirm={() => save.mutateAsync()}
-        />
-        {save.isSuccess && (
-          <span className="ok-text" style={{ marginLeft: 8 }}>
-            Saved for {save.data} groups.
-          </span>
-        )}
-      </div>
-
-      <div className="card">
-        <h2>Upload-by date</h2>
-        <p className="muted">
-          Optional. Students see "Please upload by …" so TAs can look at files before the review. This is not the project deadline;
-          uploads here are not the official submission.
-        </p>
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          <div>
-            <label htmlFor="due">Upload by (Eastern)</label>
-            <input id="due" type="datetime-local" value={dueValue} onChange={(e) => setDue(e.target.value)} />
+            <div className="field">
+              <label htmlFor="w-ed">Last day</label>
+              <input id="w-ed" type="date" value={form.end_date} onChange={set('end_date')} />
+            </div>
+            <div className="field">
+              <label htmlFor="w-ds">Daily start</label>
+              <input id="w-ds" type="time" step={900} value={form.day_start} onChange={set('day_start')} />
+            </div>
+            <div className="field">
+              <label htmlFor="w-de">Daily end</label>
+              <input id="w-de" type="time" step={900} value={form.day_end} onChange={set('day_end')} />
+            </div>
+            <div className="field">
+              <label htmlFor="w-mm">Meeting length (min)</label>
+              <input id="w-mm" type="number" min={15} step={15} value={form.meeting_minutes} onChange={set('meeting_minutes')} />
+            </div>
+            <div className="field">
+              <label htmlFor="w-ca">Fill-by deadline</label>
+              <input id="w-ca" type="datetime-local" value={form.closes_at} onChange={set('closes_at')} />
+            </div>
           </div>
-          <button type="button" onClick={() => saveDue.mutate()} disabled={saveDue.isPending}>
-            Save date
-          </button>
-          {settingsQ.data?.submission_due_at && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                setDue('');
-              }}
-            >
-              Clear
-            </button>
+          <div className="field">
+            <label htmlFor="w-loc">Default location</label>
+            <input id="w-loc" type="text" value={form.location} onChange={set('location')} />
+          </div>
+          <fieldset style={{ border: 'none', padding: 0, margin: '0 0 1rem' }}>
+            <legend style={{ fontSize: '0.875rem', fontWeight: 500, marginBottom: '0.25rem' }}>Apply to</legend>
+            <label style={{ fontWeight: 400 }}>
+              <input type="radio" checked={scope === 'all'} onChange={() => setScope('all')} /> {isAdmin ? 'All groups' : 'All my groups'}
+            </label>
+            <label style={{ fontWeight: 400 }}>
+              <input type="radio" checked={scope === 'some'} onChange={() => setScope('some')} />{' '}
+              {isAdmin ? 'Chosen groups' : 'Just some of my groups'}
+            </label>
+            {scope === 'some' && (
+              <div
+                style={{
+                  maxHeight: 200,
+                  overflowY: 'auto',
+                  border: '1px solid var(--border)',
+                  borderRadius: 5,
+                  padding: '0.5rem',
+                  marginTop: '0.5rem',
+                  columns: '160px',
+                }}
+              >
+                {groupsQ.data?.map((g) => (
+                  <label key={g.id} style={{ fontWeight: 400 }}>
+                    <input
+                      type="checkbox"
+                      checked={chosen.has(g.id)}
+                      onChange={(e) =>
+                        setChosen((prev) => {
+                          const n = new Set(prev);
+                          if (e.target.checked) n.add(g.id);
+                          else n.delete(g.id);
+                          return n;
+                        })
+                      }
+                    />{' '}
+                    {g.name}
+                  </label>
+                ))}
+              </div>
+            )}
+          </fieldset>
+          {!valid && <p className="error-text">Check the dates and hours; meeting length must be a multiple of 15 minutes.</p>}
+          <ConfirmButton
+            label="Save windows"
+            className="primary"
+            title="Save availability windows?"
+            body={
+              <p>
+                Sets {form.start_date} to {form.end_date}, {form.day_start}–{form.day_end}, {form.meeting_minutes}-minute meetings, fill by{' '}
+                {form.closes_at.replace('T', ' ')} for <strong>{count} groups</strong>.
+              </p>
+            }
+            confirmLabel={`Save for ${count} groups`}
+            disabled={!valid || count === 0}
+            onConfirm={() => save.mutateAsync()}
+          />
+          {save.isSuccess && (
+            <span className="ok-text" style={{ marginLeft: 8 }}>
+              Saved for {save.data} groups.
+            </span>
           )}
-          {saveDue.isSuccess && <span className="ok-text">Saved</span>}
+          <ErrorMsg error={save.error} />
         </div>
-        <ErrorMsg error={saveDue.error} />
-      </div>
+      )}
+
+      {isAdmin && canEdit && (
+        <div className="card">
+          <h2>Upload-by date</h2>
+          <p className="muted">
+            Optional. Students see "Please upload by …" so TAs can look at files before the review. This is not the project deadline;
+            uploads here are not the official submission.
+          </p>
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <div>
+              <label htmlFor="due">Upload by (Eastern)</label>
+              <input id="due" type="datetime-local" value={dueValue} onChange={(e) => setDue(e.target.value)} />
+            </div>
+            <button type="button" onClick={() => saveDue.mutate()} disabled={saveDue.isPending}>
+              Save date
+            </button>
+            {settingsQ.data?.submission_due_at && (
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setDue('');
+                }}
+              >
+                Clear
+              </button>
+            )}
+            {saveDue.isSuccess && <span className="ok-text">Saved</span>}
+          </div>
+          <ErrorMsg error={saveDue.error} />
+        </div>
+      )}
     </>
   );
 }
