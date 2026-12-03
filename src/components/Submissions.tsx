@@ -141,9 +141,13 @@ export function SubmissionsPanel({
 
   return (
     <div className="stack">
+      <p className="muted" style={{ margin: 0 }}>
+        Files here are only a reference for your TA during the code review. This is <strong>not</strong> the official project
+        submission.
+      </p>
       {due && (
         <p style={{ margin: 0 }}>
-          Due <strong>{fmtDateTime(due)}</strong>. Uploads after that are accepted but marked late.
+          Please upload by <strong>{fmtDateTime(due)}</strong> so your TA can look before the review.
         </p>
       )}
       {canUpload && !subject.readOnly && (
@@ -232,7 +236,6 @@ export function SubmissionsPanel({
             </thead>
             <tbody>
               {subs.map((s) => {
-                const late = due && new Date(s.created_at) > new Date(due);
                 const colab = colabUrl(s.repo_url);
                 return (
                   <tr key={s.id}>
@@ -275,7 +278,7 @@ export function SubmissionsPanel({
                     </td>
                     <td>{(s.uploaded_by && byProfile.get(s.uploaded_by)) || 'Staff'}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {fmtDateTime(s.created_at)} {late && <span className="tag error">Late</span>}
+                      {fmtDateTime(s.created_at)}
                     </td>
                     <td className="num">{sizeLabel(s.size_bytes)}</td>
                     <td style={{ textAlign: 'right' }}>

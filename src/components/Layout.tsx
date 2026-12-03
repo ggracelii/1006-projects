@@ -21,7 +21,7 @@ function StudentNav() {
         Home
       </NavLink>
       <NavLink to="/availability">Availability</NavLink>
-      <NavLink to="/submissions">Submissions</NavLink>
+      <NavLink to="/submissions">Files</NavLink>
       <NavLink to="/thread">Thread{!s.readOnly && <UnreadCount groupId={g.data?.id} />}</NavLink>
       <NavLink to="/profile">Profile</NavLink>
     </>

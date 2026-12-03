@@ -17,7 +17,7 @@ export function FilePage() {
     staleTime: 5 * 60000,
     queryFn: async () => {
       const sub = must(await supabase.from('submissions').select('*').eq('id', id!).single()) as Submission;
-      if (!sub.storage_path) throw new Error('This submission has no file.');
+      if (!sub.storage_path) throw new Error('This upload has no file.');
       const url = await signedUrl(sub.storage_path);
       const res = await fetch(url);
       if (!res.ok) throw new Error(`Couldn't load the file (${res.status}).`);

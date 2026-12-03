@@ -131,7 +131,7 @@ export function StudentSubmissions() {
       {(g) => (
         <>
           <div className="page-head">
-            <h1>Submissions</h1>
+            <h1>Files for your TA</h1>
           </div>
           <SubmissionsWithPeople groupId={g.id} canUpload={!subject.readOnly} />
         </>

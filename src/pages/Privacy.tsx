@@ -26,7 +26,7 @@ export function Privacy() {
 
       <h2>Who can see it</h2>
       <ul>
-        <li>Students see their own group: members' names, the meeting, submissions and the thread. Students never see scores.</li>
+        <li>Students see their own group: members' names, the meeting, uploaded files and the thread. Students never see scores.</li>
         <li>TAs see the groups they are assigned to, including scores they enter.</li>
         <li>Instructors and head TAs (admins) can see everything, to run the course.</li>
       </ul>

@@ -662,15 +662,18 @@ export function AdminWindows() {
       </div>
 
       <div className="card">
-        <h2>Submission due date</h2>
-        <p className="muted">Optional. Uploads after it are still accepted but marked late.</p>
+        <h2>Upload-by date</h2>
+        <p className="muted">
+          Optional. Students see "Please upload by …" so TAs can look at files before the review. This is not the project deadline;
+          uploads here are not the official submission.
+        </p>
         <div className="row" style={{ alignItems: 'flex-end' }}>
           <div>
-            <label htmlFor="due">Due (Eastern)</label>
+            <label htmlFor="due">Upload by (Eastern)</label>
             <input id="due" type="datetime-local" value={dueValue} onChange={(e) => setDue(e.target.value)} />
           </div>
           <button type="button" onClick={() => saveDue.mutate()} disabled={saveDue.isPending}>
-            Save due date
+            Save date
           </button>
           {settingsQ.data?.submission_due_at && (
             <button

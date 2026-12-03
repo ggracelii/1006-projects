@@ -35,7 +35,6 @@ export function Login() {
   return (
     <div className="center-page">
       <h1>ENGI 1006 Final Project Hub</h1>
-      <p className="muted">Code review groups, meeting times and submissions for the final project.</p>
       {!configured && (
         <div className="error-box" role="alert" style={{ marginBottom: '1rem' }}>
           Supabase isn't configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (see README).
@@ -56,7 +55,7 @@ export function Login() {
         </button>
       )}
       <p className="faint" style={{ fontSize: '0.8rem', marginTop: '0.75rem' }}>
-        Use your Columbia, Barnard or Teachers College Google account. <a href="/privacy">Privacy</a>
+        Use your Columbia/Barnard Google account. <a href="/privacy">Privacy</a>
       </p>
       {passwordLoginEnabled && (
         <form onSubmit={withPassword} style={{ marginTop: '2rem' }} className="card">

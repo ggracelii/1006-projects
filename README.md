@@ -5,7 +5,7 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
 - **Students** see only their own group. They can:
   - fill in a when2meet-style availability grid
   - see the meeting time and add it to their calendar
-  - upload notebooks and repo links
+  - upload notebooks and repo links for their TA to look at during the review (a reference copy, **not** the official project submission)
   - use an optional group thread
 
   Students never see scores.
@@ -112,7 +112,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
    - Set the review dates (Dec 14–23), daily hours, slot length and meeting length.
    - Set the location (default "CS@CU SLC in Schermerhorn") and the availability deadline.
    - Apply to all groups.
-   - Then set the submission due date.
+   - Optionally set the upload-by date (when TAs would like files to look at; not the project deadline).
 10. **Rubric.** Edit it under Rubric before grading starts. It locks itself once any score exists. An admin can unlock it, and that is logged.
 
 **Free tier note:** free Supabase projects pause after about a week with no activity. Sign in once a week before December, or expect a one-click "restore" in the dashboard.
@@ -172,7 +172,7 @@ How the import behaves:
 - [ ] Supabase project and Google OAuth client are owned by the course account.
 - [ ] Sign-in tested with a real columbia.edu **student** account, not only staff.
 - [ ] Roster imported, and every group has a TA. Admin → Groups flags groups with none.
-- [ ] Windows set, availability deadline set, submission due date set.
+- [ ] Windows set, availability deadline set, optional upload-by date set.
 - [ ] Rubric final.
 - [ ] One end-to-end test run with a test group:
   1. Students fill in availability.

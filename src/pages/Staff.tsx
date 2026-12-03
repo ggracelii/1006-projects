@@ -47,7 +47,7 @@ export function MyGroups() {
   );
 }
 
-/** Group page for TAs and admins: Overview · Schedule · Submissions · Grading · Thread. */
+/** Group page for TAs and admins: Overview · Schedule · Files · Grading · Thread. */
 export function GroupPage() {
   const { groupId } = useParams();
   const subject = useSubject();
@@ -76,7 +76,7 @@ export function GroupPage() {
           Overview
         </NavLink>
         <NavLink to={`${base}/schedule`}>Schedule</NavLink>
-        <NavLink to={`${base}/submissions`}>Submissions</NavLink>
+        <NavLink to={`${base}/submissions`}>Files</NavLink>
         <NavLink to={`${base}/grading`}>Grading</NavLink>
         <NavLink to={`${base}/thread`}>Thread{n > 0 && ` (${n})`}</NavLink>
       </nav>
