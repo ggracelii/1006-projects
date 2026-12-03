@@ -14,6 +14,7 @@ import { Thread } from '../components/Thread';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { useUnread } from '../lib/queries';
 import { AvailabilityPage } from './Student';
+import { isTestGroup, testGroupNote } from '../lib/groups';
 
 /** TA home: one row per assigned group, sorted by next action needed. */
 export function MyGroups() {
@@ -33,7 +34,17 @@ export function MyGroups() {
     <>
       <div className="page-head">
         <h1>My groups</h1>
-        {q.data && <span className="muted">{rows.length} groups</span>}
+        {q.data && (
+          <span className="muted">
+            {rows.filter((r) => !isTestGroup(r.name)).length} groups
+            {rows.some((r) => isTestGroup(r.name)) && (
+              <span className="faint" style={{ fontSize: '0.8rem' }}>
+                {' '}
+                + {testGroupNote(rows.filter((r) => isTestGroup(r.name)).length)}
+              </span>
+            )}
+          </span>
+        )}
       </div>
       {q.isLoading ? (
         <Loading />

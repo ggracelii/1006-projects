@@ -10,7 +10,7 @@ import { previewImport, type ImportPreview, type Role } from '../lib/importRoste
 import { fmtDateTime, fromNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
-import { groupLabel } from '../lib/groups';
+import { groupLabel, isTestGroup, testGroupNote } from '../lib/groups';
 
 /** Page through a table past PostgREST's default 1000-row cap. */
 async function fetchAll<T>(table: string, select = '*'): Promise<T[]> {
@@ -46,8 +46,11 @@ export function Dashboard() {
     .filter((r) => !ta || r.tas.some((t) => t.email === ta))
     .filter((r) => !status || r.sheet_status === status)
     .sort((a, b) => nextAction(a).rank - nextAction(b).rank || a.name.localeCompare(b.name));
-  const scheduled = rows.filter((r) => r.meeting_starts).length;
-  const submitted = rows.filter((r) => r.sheet_status === 'submitted').length;
+  // Totals leave out test groups (Group 999).
+  const real = rows.filter((r) => !isTestGroup(r.name));
+  const testCount = rows.length - real.length;
+  const scheduled = real.filter((r) => r.meeting_starts).length;
+  const submitted = real.filter((r) => r.sheet_status === 'submitted').length;
 
   const exportScores = async () => {
     setExporting(true);
@@ -110,8 +113,13 @@ export function Dashboard() {
         <>
           <div style={{ marginBottom: '1.5rem' }}>
             <div className="stat">
-              <b>{rows.length}</b>
+              <b>{real.length}</b>
               <span>groups</span>
+              {testCount > 0 && (
+                <span className="faint" style={{ display: 'block', fontSize: '0.75rem' }}>
+                  + {testGroupNote(testCount)}
+                </span>
+              )}
             </div>
             <div className="stat">
               <b>{scheduled}</b>
@@ -122,7 +130,7 @@ export function Dashboard() {
               <span>sheets submitted</span>
             </div>
             <div className="stat">
-              <b>{rows.filter((r) => r.tas.length === 0).length}</b>
+              <b>{real.filter((r) => r.tas.length === 0).length}</b>
               <span>without a TA</span>
             </div>
           </div>
