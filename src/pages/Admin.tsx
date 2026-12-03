@@ -434,12 +434,12 @@ export function AdminWindows() {
   });
   const byGroup = new Map((windowsQ.data ?? []).map((w) => [w.group_id, w]));
   const [form, setForm] = useState({
-    start_date: '2026-12-14',
+    start_date: '2026-12-12',
     end_date: '2026-12-23',
     day_start: '09:00',
     day_end: '21:00',
-    slot_minutes: 15,
-    meeting_minutes: 30,
+    slot_minutes: 20,
+    meeting_minutes: 20,
     location: 'CS@CU SLC in Schermerhorn',
     closes_at: '2026-12-11T23:59',
   });
@@ -560,7 +560,7 @@ export function AdminWindows() {
             </div>
             <div className="field">
               <label htmlFor="w-mm">Meeting length (min)</label>
-              <input id="w-mm" type="number" min={15} step={15} value={form.meeting_minutes} onChange={set('meeting_minutes')} />
+              <input id="w-mm" type="number" min={form.slot_minutes} step={form.slot_minutes} value={form.meeting_minutes} onChange={set('meeting_minutes')} />
             </div>
             <div className="field">
               <label htmlFor="w-ca">Fill-by deadline</label>

@@ -1,6 +1,6 @@
 # ENGI 1006 Final Project Hub
 
-A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026). It covers about 300 students in roughly 100 groups, 15 TAs and 3 admins.
+A small web app for the ENGI 1006 final project code reviews (Dec 12–23, 2026). It covers about 300 students in roughly 100 groups, 15 TAs and 3 admins.
 
 - **Students** see only their own group. They can:
   - fill in a when2meet-style availability grid
@@ -86,7 +86,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
      ```
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
 
-   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–08, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007 20261202000008`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
+   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–09, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007 20261202000008 20261203000009`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 
    > **Live (Dec 2, 2026):** <https://engi1006-hub.vercel.app>, a Vercel project `engi1006-hub` (Hobby) that deploys from `grace/hub-build`. Supabase Site URL and redirect URLs point there (plus `http://localhost:5179/**` for dev). The Google OAuth app is published (In production). Email sign-in is off.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
@@ -112,7 +112,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
 7. **Copy the keys.** From Project Settings → API, copy the Project URL and the `anon` public key. These go into the host's environment variables. Never put the `service_role` key in the frontend or in this repo.
 8. **Import the roster.** Sign in as an admin and go to Admin → Import. Upload the two CSVs described below, check the preview, then import.
 9. **Open the windows.** In Admin → Windows:
-   - Set the review dates (Dec 14–23), daily hours, slot length and meeting length.
+   - Set the review dates (Dec 12–23), daily hours and meeting length (20 minutes, on a 20-minute grid).
    - Set the location (default "CS@CU SLC in Schermerhorn") and the availability deadline.
    - Apply to all groups.
 10. **Rubric.** Edit it under Rubric before grading starts. It locks itself once any score exists. An admin can unlock it, and that is logged.
