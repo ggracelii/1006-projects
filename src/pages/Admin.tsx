@@ -788,8 +788,7 @@ export function AdminImport() {
       <p>
         Upload <code>people.csv</code> (<code>uni, email, legal_name, role</code>) and/or <code>groups.csv</code> (
         <code>group_name, member_emails, ta_email, project_title</code>; separate member emails with semicolons). Re-importing updates
-        existing people by email and groups by name. Nothing is deleted silently: a listed group's members are replaced by the list; people
-        not in the file stay.
+        existing people by email and groups by name.
       </p>
       <div className="inline-fields" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
         <div className="card">
