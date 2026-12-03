@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../lib/auth';
 import { must, supabase } from '../lib/supabase';
 import { ErrorMsg } from '../components/ui';
+import { TaAvailability } from '../components/TaAvailability';
 
 /** Profile editor. With `firstVisit`, it's the one-screen check after the first sign-in (skippable). */
 export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
@@ -33,38 +34,45 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
   };
 
   return (
-    <div className={firstVisit ? 'center-page' : undefined} style={firstVisit ? { marginTop: '8vh' } : { maxWidth: 480 }}>
-      <h1>{firstVisit ? 'Check your details' : 'Profile'}</h1>
-      {firstVisit && <p className="muted">This is how your group and TA will see you. You can change it later.</p>}
-      <form onSubmit={submit}>
-        <div className="field">
-          <label htmlFor="pn">Preferred name</label>
-          <input id="pn" type="text" maxLength={80} value={preferred} onChange={(e) => setPreferred(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="ce">Contact email</label>
-          <input id="ce" type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="pr">Pronouns (optional)</label>
-          <input id="pr" type="text" maxLength={40} value={pronouns} onChange={(e) => setPronouns(e.target.value)} />
-        </div>
-        <p className="muted" style={{ fontSize: '0.85rem' }}>
-          Signed in as <span className="mono">{profile.email}</span>
-        </p>
-        <div className="row">
-          <button type="submit" className="primary" disabled={save.isPending}>
-            Save
-          </button>
-          {firstVisit && (
-            <button type="button" onClick={() => save.mutate({ profile_checked: true })} disabled={save.isPending}>
-              Skip for now
+    <>
+      <div className={firstVisit ? 'center-page' : undefined} style={firstVisit ? { marginTop: '8vh' } : { maxWidth: 480 }}>
+        <h1>{firstVisit ? 'Check your details' : 'Profile'}</h1>
+        {firstVisit && <p className="muted">This is how your group and TA will see you. You can change it later.</p>}
+        <form onSubmit={submit}>
+          <div className="field">
+            <label htmlFor="pn">Preferred name</label>
+            <input id="pn" type="text" maxLength={80} value={preferred} onChange={(e) => setPreferred(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="ce">Contact email</label>
+            <input id="ce" type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="pr">Pronouns (optional)</label>
+            <input id="pr" type="text" maxLength={40} value={pronouns} onChange={(e) => setPronouns(e.target.value)} />
+          </div>
+          <p className="muted" style={{ fontSize: '0.85rem' }}>
+            Signed in as <span className="mono">{profile.email}</span>
+          </p>
+          <div className="row">
+            <button type="submit" className="primary" disabled={save.isPending}>
+              Save
             </button>
-          )}
-          {save.isSuccess && !firstVisit && <span className="ok-text">Saved</span>}
+            {firstVisit && (
+              <button type="button" onClick={() => save.mutate({ profile_checked: true })} disabled={save.isPending}>
+                Skip for now
+              </button>
+            )}
+            {save.isSuccess && !firstVisit && <span className="ok-text">Saved</span>}
+          </div>
+          <ErrorMsg error={save.error} />
+        </form>
+      </div>
+      {!firstVisit && subject && subject.role !== 'student' && (
+        <div className="section">
+          <TaAvailability subject={subject} />
         </div>
-        <ErrorMsg error={save.error} />
-      </form>
-    </div>
+      )}
+    </>
   );
 }

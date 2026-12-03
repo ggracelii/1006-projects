@@ -304,6 +304,29 @@ select test.fails($$select public.upsert_windows(null, '2026-12-14', '2026-12-23
 reset role;
 \echo ok  TA windows
 
+-- ── TA's own availability ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+do $t$ begin
+  assert public.save_ta_availability(array['2026-12-14 14:00Z', '2026-12-14 14:15Z']::timestamptz[]) = 2, 'TA saves own times';
+  assert public.save_ta_availability(array['2026-12-14 15:00Z']::timestamptz[]) = 1, 'save replaces';
+  assert (select count(*) from public.ta_availability) = 1, 'TA reads own';
+end $t$;
+select test.fails($$insert into public.ta_availability (user_id, slot_start) values (auth.uid(), now())$$, '%');
+reset role;
+select test.login('st001@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select count(*) from public.ta_availability) = 0, 'students can''t see TA availability'; end $t$;
+select test.fails($$select public.save_ta_availability(array[now()])$$, 'Only TAs and admins%');
+reset role;
+select test.login('ta02@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select count(*) from public.ta_availability) = 1, 'other staff can see it'; end $t$;
+reset role;
+rollback;
+\echo ok  TA availability
+
 -- ── Admin acts as a student ──
 begin;
 select test.login('st001@columbia.edu');

@@ -151,3 +151,69 @@ export function useUnread() {
     },
   });
 }
+
+/** TAs' own (profile-level) availability: slot ISO keys per TA profile id. Staff only (RLS). */
+export function useTaAvailability(taIds: string[]) {
+  return useQuery({
+    queryKey: ['taAvailability', [...taIds].sort()],
+    enabled: taIds.length > 0,
+    queryFn: async () => {
+      const rows = must(await supabase.from('ta_availability').select('user_id, slot_start').in('user_id', taIds)) as {
+        user_id: string;
+        slot_start: string;
+      }[];
+      const m = new Map<string, Set<string>>();
+      for (const r of rows) {
+        const s = m.get(r.user_id) ?? new Set<string>();
+        s.add(new Date(r.slot_start).toISOString());
+        m.set(r.user_id, s);
+      }
+      return m;
+    },
+  });
+}
+
+export interface TaMeeting {
+  group_id: string;
+  group_name: string;
+  starts_at: string;
+  ends_at: string;
+}
+
+/** Meetings (and windows) of every group these TAs are assigned to. */
+export function useTaGroupsSchedule(taEmails: string[]) {
+  return useQuery({
+    queryKey: ['taGroupsSchedule', [...taEmails].sort()],
+    enabled: taEmails.length > 0,
+    queryFn: async () => {
+      const asg = must(await supabase.from('ta_assignments').select('group_id').in('ta_email', taEmails)) as { group_id: string }[];
+      const ids = [...new Set(asg.map((a) => a.group_id))];
+      if (!ids.length) return { meetings: [] as TaMeeting[], windows: [] as AvailabilityWindow[] };
+      const meetings = must(
+        await supabase.from('meetings').select('group_id, starts_at, ends_at, groups(name)').in('group_id', ids),
+      ) as unknown as { group_id: string; starts_at: string; ends_at: string; groups: { name: string } | null }[];
+      const windows = must(await supabase.from('availability_windows').select('*').in('group_id', ids)) as AvailabilityWindow[];
+      return {
+        meetings: meetings.map((m) => ({
+          group_id: m.group_id,
+          group_name: m.groups?.name ?? 'Another group',
+          starts_at: m.starts_at,
+          ends_at: m.ends_at,
+        })),
+        windows,
+      };
+    },
+  });
+}
+
+/** Grid slots that overlap one of these meetings → label ("Group 012 meeting"). */
+export function busySlots(slots: string[], slotMinutes: number, meetings: TaMeeting[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const slot of slots) {
+    const a = new Date(slot).getTime();
+    const b = a + slotMinutes * 60000;
+    const hit = meetings.find((m) => new Date(m.starts_at).getTime() < b && new Date(m.ends_at).getTime() > a);
+    if (hit) out.set(slot, `${hit.group_name} meeting`);
+  }
+  return out;
+}

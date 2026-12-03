@@ -1,11 +1,11 @@
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AvailabilityGrid } from './AvailabilityGrid';
-import { AvailabilityEditor } from './AvailabilityEditor';
 import { CalendarButtons, toCalendarMeeting } from './MeetingInfo';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from './ui';
 import { bestSlots, buildGrid, heat, isoKey, type Person } from '../lib/slots';
-import { useAvailability, useMeeting, useWindow } from '../lib/queries';
+import { busySlots, useAvailability, useMeeting, useTaAvailability, useTaGroupsSchedule, useWindow } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
 import { fmtDateTime, fmtRange, fromNyInput, toNyInput } from '../lib/time';
 import type { Group, GroupPerson } from '../lib/types';
@@ -20,13 +20,19 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
   const meetQ = useMeeting(group.id);
   const meeting = meetQ.data?.meeting ?? null;
   const [selected, setSelected] = useState<string | null>(null);
-  const [showMine, setShowMine] = useState(false);
 
   const grid = useMemo(() => (w ? buildGrid(w) : null), [w]);
   const persons: Person[] = useMemo(
     () => people.filter((p) => p.profile_id).map((p) => ({ id: p.profile_id!, name: p.display_name, kind: p.kind })),
     [people],
   );
+  const tas = useMemo(() => people.filter((p) => p.kind === 'ta'), [people]);
+  const taIds = useMemo(() => tas.filter((p) => p.profile_id).map((p) => p.profile_id!), [tas]);
+  const taEmails = useMemo(() => tas.map((p) => p.email), [tas]);
+  // The TA's own availability (Profile page) counts in every group they TA.
+  const taAvailQ = useTaAvailability(taIds);
+  // Other groups of this group's TA(s): their meetings show red here.
+  const taSchedQ = useTaGroupsSchedule(taEmails);
   const freeByUser = useMemo(() => {
     const m = new Map<string, Set<string>>();
     for (const r of availQ.data ?? []) {
@@ -34,16 +40,42 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
       s.add(isoKey(r.slot_start));
       m.set(r.user_id, s);
     }
+    for (const [uid, slots] of taAvailQ.data ?? []) {
+      const s = m.get(uid) ?? new Set<string>();
+      for (const k of slots) s.add(k);
+      m.set(uid, s);
+    }
     return m;
-  }, [availQ.data]);
+  }, [availQ.data, taAvailQ.data]);
   const studentTotal = people.filter((p) => p.kind === 'student').length;
-  const h = useMemo(() => heat(persons, freeByUser), [persons, freeByUser]);
+  const busy = useMemo(
+    () =>
+      grid && w
+        ? busySlots(
+            grid.slots.flat(),
+            w.slot_minutes,
+            (taSchedQ.data?.meetings ?? []).filter((m) => m.group_id !== group.id),
+          )
+        : undefined,
+    [grid, w, taSchedQ.data, group.id],
+  );
+  // A TA with another group's meeting at that time isn't free for this one.
+  const freeAdj = useMemo(() => {
+    if (!busy?.size) return freeByUser;
+    const m = new Map(freeByUser);
+    for (const id of taIds) {
+      const s = m.get(id);
+      if (s) m.set(id, new Set([...s].filter((k) => !busy.has(k))));
+    }
+    return m;
+  }, [freeByUser, busy, taIds]);
+  const h = useMemo(() => heat(persons, freeAdj), [persons, freeAdj]);
   const everyone = useMemo(() => {
     const s = new Set<string>();
     for (const [slot, names] of h.students) if (names.length === studentTotal && (h.tas.get(slot)?.length ?? 0) > 0) s.add(slot);
     return s;
   }, [h, studentTotal]);
-  const best = useMemo(() => (grid && w ? bestSlots(grid, w, persons, freeByUser, 6) : []), [grid, w, persons, freeByUser]);
+  const best = useMemo(() => (grid && w ? bestSlots(grid, w, persons, freeAdj, 6) : []), [grid, w, persons, freeAdj]);
 
   const reopen = useMutation({
     mutationFn: async (value: boolean) => must(await supabase.rpc('set_window_reopened', { gid: group.id, value })),
@@ -122,6 +154,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
               selected={selected}
               onSelect={setSelected}
               everyone={everyone}
+              busy={busy}
             />
           )}
           <div className="legend">
@@ -136,6 +169,10 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             <span>
               <span className="sw" style={{ boxShadow: 'inset 0 0 0 2px #1d4a27' }} />
               Everyone incl. TA
+            </span>
+            <span>
+              <span className="sw" style={{ background: '#e58f8f' }} />
+              TA has another group's meeting
             </span>
             <span>Numbers: students free; "+T" means the TA is free.</span>
           </div>
@@ -205,17 +242,10 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
         </aside>
       </div>
 
-      {subject.profileId && !subject.readOnly && (
-        <div className="section">
-          <button type="button" onClick={() => setShowMine((v) => !v)} aria-expanded={showMine}>
-            {showMine ? 'Hide my availability' : 'Enter my availability'}
-          </button>
-          {showMine && (
-            <div style={{ marginTop: '1rem' }}>
-              <AvailabilityEditor window={w} rows={availQ.data ?? []} subject={subject} canEditWhenClosed />
-            </div>
-          )}
-        </div>
+      {subject.role === 'ta' && (
+        <p className="muted">
+          Your own availability is set once for all your groups on your <Link to="/profile">Profile</Link> page.
+        </p>
       )}
     </div>
   );
@@ -255,6 +285,7 @@ function SetTimeForm({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['meeting', group.id] });
+      qc.invalidateQueries({ queryKey: ['taGroupsSchedule'] });
       qc.invalidateQueries({ queryKey: ['overview'] });
     },
   });

@@ -44,6 +44,7 @@ export function AvailabilityGrid({
   selected,
   onSelect,
   everyone,
+  busy,
   disabled,
 }: {
   grid: Grid;
@@ -54,6 +55,8 @@ export function AvailabilityGrid({
   selected?: string | null;
   onSelect?: (slot: string) => void;
   everyone?: Set<string>;
+  /** Slots where the TA already has another group's meeting (shown red). */
+  busy?: Map<string, string>;
   disabled?: boolean;
 }) {
   const painting = useRef<{ value: boolean; set: Set<string> } | null>(null);
@@ -133,6 +136,7 @@ export function AvailabilityGrid({
             heat={heat}
             selected={selected}
             everyone={everyone}
+            busy={busy}
             editable={editable}
           />
         ))}
@@ -150,6 +154,7 @@ function Row({
   heat,
   selected,
   everyone,
+  busy,
   editable,
 }: {
   r: number;
@@ -160,6 +165,7 @@ function Row({
   heat?: Heat;
   selected?: string | null;
   everyone?: Set<string>;
+  busy?: Map<string, string>;
   editable: boolean;
 }) {
   const last = r === grid.rowsPerDay - 1;
@@ -187,6 +193,11 @@ function Row({
           title += ` — ${s.length}/${heat.studentTotal} students free${s.length ? ` (${s.join(', ')})` : ''}${t.length ? `; TA free` : '; TA not free'}`;
           if (everyone?.has(slot)) cls.push('everyone');
           if (selected === slot) cls.push('selected');
+        }
+        const clash = busy?.get(slot);
+        if (clash) {
+          cls.push('busy');
+          title += ` — you have ${clash}`;
         }
         return (
           <div

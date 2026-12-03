@@ -11,7 +11,8 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
   Students never see scores.
 - **TAs** see their own groups. For each group they can:
   - set the availability window (days, hours, meeting length, location) and fill-by deadline for all their groups at once or for just some (Windows page)
-  - pick a meeting time from a heatmap of everyone's availability, then lock it
+  - set their own availability once on their Profile page (students never see it); it counts in every group they TA
+  - pick a meeting time from a heatmap of everyone's availability, then lock it. Slots where they already have another group's meeting show red
   - read notebooks in the browser (read-only; no code runs)
   - grade with the rubric, then submit the score sheet
 - **Admins** (the 2 head TAs and the professor) can:
@@ -86,7 +87,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
      ```
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
 
-   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–07, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
+   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–08, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007 20261202000008`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 
    > **Live (Dec 2, 2026):** <https://engi1006-hub.vercel.app>, a Vercel project `engi1006-hub` (Hobby) that deploys from `grace/hub-build`. Supabase Site URL and redirect URLs point there (plus `http://localhost:5179/**` for dev). The Google OAuth app is published (In production). Email sign-in is off.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
