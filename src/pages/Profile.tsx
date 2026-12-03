@@ -40,12 +40,11 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
         <div className="field">
           <label htmlFor="pn">Preferred name</label>
           <input id="pn" type="text" maxLength={80} value={preferred} onChange={(e) => setPreferred(e.target.value)} />
-          <div className="hint">Shown everywhere instead of your legal name.</div>
         </div>
         <div className="field">
           <label htmlFor="ce">Contact email</label>
           <input id="ce" type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
-          <div className="hint">Your group and TA can see this. The site never sends email.</div>
+          <div className="hint">Your group and TA can see this.</div>
         </div>
         <div className="field">
           <label htmlFor="pr">Pronouns (optional)</label>

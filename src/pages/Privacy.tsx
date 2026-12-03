@@ -31,7 +31,7 @@ export function Privacy() {
         <li>Instructors and head TAs (admins) can see everything, to run the course.</li>
       </ul>
       <p>
-        We don't sell or share your data, run ads, or use analytics or tracking cookies. The site doesn't send email. Data is stored
+        We don't sell or share your data, run ads, or use analytics or tracking cookies. Data is stored
         with Supabase (database, sign-in and file storage, in the US) and the site is served by Vercel, which keeps standard request
         logs.
       </p>
