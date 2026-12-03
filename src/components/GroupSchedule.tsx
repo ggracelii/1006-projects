@@ -1,0 +1,330 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AvailabilityGrid } from './AvailabilityGrid';
+import { AvailabilityEditor } from './AvailabilityEditor';
+import { CalendarButtons, toCalendarMeeting } from './MeetingInfo';
+import { ConfirmButton, Empty, ErrorMsg, Loading } from './ui';
+import { bestSlots, buildGrid, heat, isoKey, type Person } from '../lib/slots';
+import { useAvailability, useMeeting, useWindow } from '../lib/queries';
+import { must, supabase } from '../lib/supabase';
+import { fmtDateTime, fmtRange, fromNyInput, toNyInput } from '../lib/time';
+import type { Group, GroupPerson } from '../lib/types';
+import type { Subject } from '../lib/auth';
+
+/** Staff view of a group's scheduling: heatmap, best options, set/change/lock the meeting. */
+export function GroupSchedule({ group, people, subject }: { group: Group; people: GroupPerson[]; subject: Subject }) {
+  const qc = useQueryClient();
+  const winQ = useWindow(group.id);
+  const w = winQ.data;
+  const availQ = useAvailability(w?.id);
+  const meetQ = useMeeting(group.id);
+  const meeting = meetQ.data?.meeting ?? null;
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showMine, setShowMine] = useState(false);
+
+  const grid = useMemo(() => (w ? buildGrid(w) : null), [w]);
+  const persons: Person[] = useMemo(
+    () => people.filter((p) => p.profile_id).map((p) => ({ id: p.profile_id!, name: p.display_name, kind: p.kind })),
+    [people],
+  );
+  const freeByUser = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const r of availQ.data ?? []) {
+      const s = m.get(r.user_id) ?? new Set<string>();
+      s.add(isoKey(r.slot_start));
+      m.set(r.user_id, s);
+    }
+    return m;
+  }, [availQ.data]);
+  const studentTotal = people.filter((p) => p.kind === 'student').length;
+  const h = useMemo(() => heat(persons, freeByUser), [persons, freeByUser]);
+  const everyone = useMemo(() => {
+    const s = new Set<string>();
+    for (const [slot, names] of h.students) if (names.length === studentTotal && (h.tas.get(slot)?.length ?? 0) > 0) s.add(slot);
+    return s;
+  }, [h, studentTotal]);
+  const best = useMemo(() => (grid && w ? bestSlots(grid, w, persons, freeByUser, 6) : []), [grid, w, persons, freeByUser]);
+
+  const reopen = useMutation({
+    mutationFn: async (value: boolean) => must(await supabase.rpc('set_window_reopened', { gid: group.id, value })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['window', group.id] }),
+  });
+  const lock = useMutation({
+    mutationFn: async (value: boolean) => must(await supabase.rpc('set_meeting_locked', { gid: group.id, value })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
+  });
+
+  if (winQ.isLoading || meetQ.isLoading) return <Loading />;
+  if (winQ.error) return <ErrorMsg error={winQ.error} />;
+  if (!w || !grid) return <Empty>No availability window for this group yet. A head TA creates windows on the Windows page.</Empty>;
+
+  const open = new Date(w.closes_at) > new Date() || w.reopened;
+  const filled = people.filter((p) => p.kind === 'student' && p.profile_id && freeByUser.has(p.profile_id));
+  const missing = people.filter((p) => p.kind === 'student' && !(p.profile_id && freeByUser.has(p.profile_id)));
+  const selStudents = selected ? (h.students.get(selected) ?? []) : [];
+  const selTas = selected ? (h.tas.get(selected) ?? []) : [];
+  const canAct = !subject.readOnly;
+
+  return (
+    <div className="stack">
+      {meeting ? (
+        <div className="card">
+          <div className="spread">
+            <div>
+              <h3 style={{ marginBottom: 4 }}>
+                {fmtRange(meeting.starts_at, meeting.ends_at)}
+                {meeting.locked ? (
+                  <span className="tag ok" style={{ marginLeft: 8 }}>
+                    Locked
+                  </span>
+                ) : (
+                  <span className="tag warn" style={{ marginLeft: 8 }}>
+                    Tentative
+                  </span>
+                )}
+              </h3>
+              <div className="muted">
+                {meeting.location} · version {meeting.version}
+              </div>
+            </div>
+            {canAct && (
+              <div className="row">
+                <button type="button" onClick={() => lock.mutate(!meeting.locked)} disabled={lock.isPending}>
+                  {meeting.locked ? 'Unlock (mark tentative)' : 'Lock'}
+                </button>
+              </div>
+            )}
+          </div>
+          <div style={{ marginTop: '0.75rem' }}>
+            <CalendarButtons cal={toCalendarMeeting(meeting, group.name, people)} />
+          </div>
+          <ErrorMsg error={lock.error} />
+        </div>
+      ) : (
+        <p className="muted">No meeting time set yet. Pick a slot below.</p>
+      )}
+
+      <div className="grid-2">
+        <div className="stack">
+          <div className="spread">
+            <h3 style={{ margin: 0 }}>Group availability</h3>
+            <span className="muted">
+              {filled.length}/{studentTotal} students filled in
+            </span>
+          </div>
+          {availQ.isLoading ? (
+            <Loading />
+          ) : (
+            <AvailabilityGrid
+              grid={grid}
+              mode="heat"
+              heat={{ ...h, studentTotal }}
+              selected={selected}
+              onSelect={setSelected}
+              everyone={everyone}
+            />
+          )}
+          <div className="legend">
+            <span>
+              <span className="sw" style={{ background: 'hsl(135,35%,80%)' }} />
+              Some free
+            </span>
+            <span>
+              <span className="sw" style={{ background: 'hsl(135,35%,37%)' }} />
+              All students free
+            </span>
+            <span>
+              <span className="sw" style={{ boxShadow: 'inset 0 0 0 2px #1d4a27' }} />
+              Everyone incl. TA
+            </span>
+            <span>Numbers: students free; "+T" means the TA is free.</span>
+          </div>
+        </div>
+
+        <aside className="stack">
+          {selected && (
+            <div className="card">
+              <h3>{fmtDateTime(selected)}</h3>
+              <p style={{ margin: 0 }}>
+                Students free ({selStudents.length}/{studentTotal}): {selStudents.join(', ') || 'none'}
+              </p>
+              <p>TA: {selTas.length ? 'free' : 'not free'}</p>
+              {canAct && (
+                <SetTimeForm
+                  key={selected}
+                  group={group}
+                  start={selected}
+                  defaultMinutes={w.meeting_minutes}
+                  defaultLocation={meeting?.location ?? w.default_location}
+                  existing={!!meeting}
+                />
+              )}
+            </div>
+          )}
+          <div>
+            <h3>Best options</h3>
+            {best.length === 0 ? (
+              <Empty>No overlapping times yet.</Empty>
+            ) : (
+              <ol style={{ paddingLeft: '1.2rem', margin: 0 }}>
+                {best.map((b) => (
+                  <li key={b.start} style={{ marginBottom: '0.35rem' }}>
+                    <button type="button" className="link" onClick={() => setSelected(b.start)}>
+                      {b.label}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+          <div>
+            <h3>Not filled in yet</h3>
+            {missing.length === 0 ? (
+              <p className="muted">Everyone has filled in.</p>
+            ) : (
+              <>
+                <p style={{ marginBottom: 4 }}>{missing.map((p) => p.display_name).join(', ')}</p>
+                <p className="muted" style={{ fontSize: '0.85rem' }}>
+                  No reminders are sent. You can nudge them in the group thread.
+                </p>
+              </>
+            )}
+          </div>
+          <div>
+            <h3>Window</h3>
+            <p style={{ marginBottom: 6 }}>
+              {open ? 'Open' : 'Closed'} · fill-by {fmtDateTime(w.closes_at)}
+              {w.reopened && (
+                <span className="tag accent" style={{ marginLeft: 6 }}>
+                  Reopened
+                </span>
+              )}
+            </p>
+            {canAct && (w.reopened || new Date(w.closes_at) <= new Date()) && (
+              <button type="button" onClick={() => reopen.mutate(!w.reopened)} disabled={reopen.isPending}>
+                {w.reopened ? 'Close again' : 'Reopen for this group'}
+              </button>
+            )}
+            <ErrorMsg error={reopen.error} />
+          </div>
+        </aside>
+      </div>
+
+      {subject.profileId && !subject.readOnly && (
+        <div className="section">
+          <button type="button" onClick={() => setShowMine((v) => !v)} aria-expanded={showMine}>
+            {showMine ? 'Hide my availability' : 'Enter my availability'}
+          </button>
+          {showMine && (
+            <div style={{ marginTop: '1rem' }}>
+              <AvailabilityEditor window={w} rows={availQ.data ?? []} subject={subject} canEditWhenClosed />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SetTimeForm({
+  group,
+  start,
+  defaultMinutes,
+  defaultLocation,
+  existing,
+}: {
+  group: Group;
+  start: string;
+  defaultMinutes: number;
+  defaultLocation: string;
+  existing: boolean;
+}) {
+  const qc = useQueryClient();
+  const [startInput, setStartInput] = useState(toNyInput(start));
+  const [minutes, setMinutes] = useState(defaultMinutes);
+  const [location, setLocation] = useState(defaultLocation);
+  const [reason, setReason] = useState('');
+  const save = useMutation({
+    mutationFn: async () => {
+      const s = fromNyInput(startInput);
+      const e = new Date(s.getTime() + minutes * 60000);
+      return must(
+        await supabase.rpc('set_meeting_time', {
+          gid: group.id,
+          p_starts: s.toISOString(),
+          p_ends: e.toISOString(),
+          p_location: location,
+          p_reason: existing ? reason : null,
+        }),
+      );
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['meeting', group.id] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+    },
+  });
+  const body = (
+    <>
+      <div className="field">
+        <label htmlFor="mt-start">Start (Eastern)</label>
+        <input id="mt-start" type="datetime-local" value={startInput} onChange={(e) => setStartInput(e.target.value)} />
+      </div>
+      <div className="field">
+        <label htmlFor="mt-len">Length (minutes)</label>
+        <input id="mt-len" type="number" min={15} max={240} step={5} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
+      </div>
+      <div className="field">
+        <label htmlFor="mt-loc">Location</label>
+        <input id="mt-loc" type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
+        <div className="hint">A room or a Zoom link.</div>
+      </div>
+      {existing && (
+        <div className="field">
+          <label htmlFor="mt-reason">Reason for the change (required)</label>
+          <input id="mt-reason" type="text" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <div className="hint">Members see a banner with this reason until they dismiss it.</div>
+        </div>
+      )}
+    </>
+  );
+  if (!existing) {
+    return (
+      <div>
+        {body}
+        <button
+          type="button"
+          className="primary"
+          onClick={() => save.mutate()}
+          disabled={save.isPending || !startInput || !location.trim()}
+        >
+          Set time
+        </button>
+        <ErrorMsg error={save.error} />
+        {save.isSuccess && <p className="ok-text">Meeting set and locked.</p>}
+      </div>
+    );
+  }
+  return (
+    <div>
+      {body}
+      <ConfirmButton
+        label="Change time"
+        className="primary"
+        title="Change the meeting time?"
+        body={
+          <p>
+            The meeting moves to{' '}
+            <strong>
+              {startInput ? fmtRange(fromNyInput(startInput), new Date(fromNyInput(startInput).getTime() + minutes * 60000)) : '—'}
+            </strong>{' '}
+            at {location}. Every member sees a yellow banner until they dismiss it, and the change is logged.
+          </p>
+        }
+        confirmLabel="Change time"
+        disabled={!reason.trim() || !startInput}
+        onConfirm={() => save.mutateAsync()}
+      />
+      {save.isSuccess && <p className="ok-text">Time changed.</p>}
+    </div>
+  );
+}

@@ -5,8 +5,8 @@
 -- Members and TAs of a group with display names. Legal name and UNI only for staff.
 create or replace function public.group_people(gid uuid)
 returns table (
-  email text, kind text, display_name text, contact_email text, pronouns text,
-  signed_in boolean, uni text, legal_name text
+  email text, kind text, profile_id uuid, display_name text, contact_email text, pronouns text,
+  uni text, legal_name text
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -16,11 +16,10 @@ begin
     raise exception 'Not allowed';
   end if;
   return query
-    select r.email, x.kind,
+    select r.email, x.kind, p.id,
            coalesce(nullif(trim(p.preferred_name), ''), r.legal_name),
            coalesce(p.contact_email, r.email),
            p.pronouns,
-           p.id is not null,
            case when staff then r.uni end,
            case when staff then r.legal_name end
     from (
@@ -30,7 +29,7 @@ begin
     ) x
     join public.roster r on r.email = x.email
     left join public.profiles p on p.email = r.email
-    order by x.kind, 3;
+    order by x.kind, 4;
 end $$;
 
 -- ───────────────────────── Group overview for staff ─────────────────────────

@@ -1,0 +1,72 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../lib/auth';
+import { must, supabase } from '../lib/supabase';
+import { ErrorMsg } from '../components/ui';
+
+/** Profile editor. With `firstVisit`, it's the one-screen check after the first sign-in (skippable). */
+export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
+  const { profile, subject } = useAuth();
+  const qc = useQueryClient();
+  const [preferred, setPreferred] = useState(profile?.preferred_name ?? '');
+  const [contact, setContact] = useState(profile?.contact_email ?? profile?.email ?? '');
+  const [pronouns, setPronouns] = useState(profile?.pronouns ?? '');
+  const save = useMutation({
+    mutationFn: async (patch: Record<string, unknown>) => must(await supabase.from('profiles').update(patch).eq('id', profile!.id)),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['me'] });
+      qc.invalidateQueries({ queryKey: ['groupPeople'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+    },
+  });
+  if (!profile) return null;
+  if (subject?.readOnly) return <p className="muted">Profiles can't be edited while viewing as someone else.</p>;
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    save.mutate({
+      preferred_name: preferred.trim() || null,
+      contact_email: contact.trim() || null,
+      pronouns: pronouns.trim() || null,
+      profile_checked: true,
+    });
+  };
+
+  return (
+    <div className={firstVisit ? 'center-page' : undefined} style={firstVisit ? { marginTop: '8vh' } : { maxWidth: 480 }}>
+      <h1>{firstVisit ? 'Check your details' : 'Profile'}</h1>
+      {firstVisit && <p className="muted">This is how your group and TA will see you. You can change it later.</p>}
+      <form onSubmit={submit}>
+        <div className="field">
+          <label htmlFor="pn">Preferred name</label>
+          <input id="pn" type="text" maxLength={80} value={preferred} onChange={(e) => setPreferred(e.target.value)} />
+          <div className="hint">Shown everywhere instead of your legal name.</div>
+        </div>
+        <div className="field">
+          <label htmlFor="ce">Contact email</label>
+          <input id="ce" type="email" value={contact} onChange={(e) => setContact(e.target.value)} />
+          <div className="hint">Your group and TA can see this. The site never sends email.</div>
+        </div>
+        <div className="field">
+          <label htmlFor="pr">Pronouns (optional)</label>
+          <input id="pr" type="text" maxLength={40} value={pronouns} onChange={(e) => setPronouns(e.target.value)} />
+        </div>
+        <p className="muted" style={{ fontSize: '0.85rem' }}>
+          Signed in as <span className="mono">{profile.email}</span>
+        </p>
+        <div className="row">
+          <button type="submit" className="primary" disabled={save.isPending}>
+            Save
+          </button>
+          {firstVisit && (
+            <button type="button" onClick={() => save.mutate({ profile_checked: true })} disabled={save.isPending}>
+              Skip for now
+            </button>
+          )}
+          {save.isSuccess && !firstVisit && <span className="ok-text">Saved</span>}
+        </div>
+        <ErrorMsg error={save.error} />
+      </form>
+    </div>
+  );
+}
