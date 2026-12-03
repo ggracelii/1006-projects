@@ -60,6 +60,7 @@ function Routed() {
           {role === 'admin' && (
             <>
               <Route index element={<Dashboard />} />
+              <Route path="my-groups" element={<MyGroups />} />
               <Route path="admin/groups" element={<AdminGroups />} />
               <Route path="admin/people" element={<AdminPeople />} />
               <Route path="admin/windows" element={<AdminWindows />} />

@@ -55,6 +55,7 @@ export function Layout() {
                 <NavLink to="/" end>
                   Dashboard
                 </NavLink>
+                <NavLink to="/my-groups">My groups</NavLink>
                 <NavLink to="/admin/groups">Groups</NavLink>
                 <NavLink to="/admin/people">People</NavLink>
                 <NavLink to="/rubric">Rubric</NavLink>

@@ -18,13 +18,15 @@ import { useUnread } from '../lib/queries';
 export function MyGroups() {
   const subject = useSubject();
   const q = useOverview();
-  // Admin "View as" a TA: the RPC returns every group for admins, so narrow to that TA's.
+  // The RPC returns every group for admins, so narrow to the subject's own groups when an admin
+  // is "viewing as" a TA, or is a head TA who also TAs groups.
+  const narrow = subject.readOnly || subject.role === 'admin';
   const rows = useMemo(
     () =>
       [...(q.data ?? [])]
-        .filter((r) => !subject.readOnly || r.tas.some((t) => t.email === subject.email))
+        .filter((r) => !narrow || r.tas.some((t) => t.email === subject.email))
         .sort((a, b) => nextAction(a).rank - nextAction(b).rank || a.name.localeCompare(b.name)),
-    [q.data, subject.readOnly, subject.email],
+    [q.data, narrow, subject.email],
   );
   return (
     <>
@@ -37,7 +39,7 @@ export function MyGroups() {
       ) : q.error ? (
         <ErrorMsg error={q.error} />
       ) : rows.length === 0 ? (
-        <Empty>No groups assigned to you yet. A head TA will add them.</Empty>
+        <Empty>{subject.role === 'admin' ? "You aren't the TA for any groups." : 'No groups assigned to you yet. A head TA will add them.'}</Empty>
       ) : (
         <GroupTable rows={rows} />
       )}
