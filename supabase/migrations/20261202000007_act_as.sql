@@ -13,6 +13,7 @@ create table if not exists private.acting_as (
   expires_at timestamptz not null default now() + interval '2 hours'
 );
 revoke all on table private.acting_as from public, anon, authenticated;
+alter table private.acting_as enable row level security;  -- no policies: only the security-definer functions below touch it
 
 create or replace function private.uid() returns uuid
 language sql stable security definer set search_path = '' as $$
