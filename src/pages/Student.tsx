@@ -103,7 +103,6 @@ function AvailabilityPage({ group }: { group: Group; subjectEmail: string }) {
       <div className="page-head">
         <h1>Availability</h1>
       </div>
-      <p>Pick the times you're free. Your TA will choose one after the deadline.</p>
       <div className="grid-2">
         <AvailabilityEditor window={w} rows={availQ.data ?? []} subject={subject} canEditWhenClosed={false} />
         <aside>

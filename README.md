@@ -20,9 +20,9 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
   - (staff actions are still recorded in the `audit_log` table; there is no page for it, so read it in the Supabase table editor)
   - edit the rubric
   - reassign TAs and move students
-  - "View as" any student or TA: the app looks exactly as it does for them (read-only), with a "Return to admin" button in the corner
+  - "View as" any student or TA: the server treats the admin as that person for up to 2 hours, so they can do everything that person can (post, upload, fill in availability); a "Return to admin" button sits in the corner. Things done this way belong to that person; start/stop is in `audit_log` with the real admin. People who haven't signed in yet have no account, so they are shown read-only.
   - export scores to CSV
-  - export and then delete student data at the end of the semester
+  - export everything at the end of the semester (deleting student data is done separately, by hand)
 
 The app doesn't send any email. All times are stored in UTC and displayed in America/New_York.
 
@@ -86,7 +86,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
      ```
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
 
-   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–06, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
+   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–07, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 
    > **Live (Dec 2, 2026):** <https://engi1006-hub.vercel.app>, a Vercel project `engi1006-hub` (Hobby) that deploys from `grace/hub-build`. Supabase Site URL and redirect URLs point there (plus `http://localhost:5179/**` for dev). The Google OAuth app is published (In production). Email sign-in is off.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
@@ -184,7 +184,7 @@ How the import behaves:
   5. The TA grades and submits.
   6. An admin exports the CSV.
 - [ ] Announce the URL to students.
-- [ ] After grades are final, go to Admin → Dashboard → End of semester: export the JSON, then delete student data.
+- [ ] After grades are final, go to Admin → Dashboard → End of semester and export the JSON. Delete student data separately.
 
 ## Open questions (from the plan)
 

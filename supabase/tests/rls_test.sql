@@ -304,6 +304,52 @@ select test.fails($$select public.upsert_windows(null, '2026-12-14', '2026-12-23
 reset role;
 \echo ok  TA windows
 
+-- ── Admin acts as a student ──
+begin;
+select test.login('st001@columbia.edu');
+set role authenticated;
+select test.fails($$select public.start_acting_as('st002@columbia.edu')$$, 'Admins only%');
+reset role;
+select test.login('head1@columbia.edu');
+set role authenticated;
+select test.fails($$select public.start_acting_as('nobody@columbia.edu')$$, '%not signed in yet%');
+select public.start_acting_as('ST001@columbia.edu');
+do $t$ begin
+  assert (public.whoami() -> 'acting_as' ->> 'email') = 'st001@columbia.edu', 'whoami shows target';
+  assert (public.whoami() -> 'self' ->> 'email') = 'head1@columbia.edu', 'whoami keeps self';
+  assert (select count(*) from public.groups) = 1, 'sees only the student''s group';
+  assert (select count(*) from public.audit_log) = 0, 'admin powers off while acting';
+end $t$;
+insert into public.messages (group_id, author, body)
+  values (test.gid(1), (select id from public.profiles where email = 'st001@columbia.edu'), 'posted while acting');
+select test.fails($$insert into public.messages (group_id, author, body) values (test.gid(2), auth.uid(), 'x')$$, '%row-level security%');
+insert into public.submissions (group_id, repo_url) values (test.gid(1), 'https://github.com/x/y');
+do $t$ begin
+  assert (select u.email from public.submissions s join public.profiles u on u.id = s.uploaded_by
+          where s.repo_url = 'https://github.com/x/y') = 'st001@columbia.edu', 'upload belongs to the student';
+end $t$;
+delete from public.submissions where repo_url = 'https://github.com/x/y';
+select test.fails($$update public.profiles set role = 'admin' where email = 'st001@columbia.edu'$$, 'Only admins%');
+select public.stop_acting_as();
+do $t$ begin
+  assert (public.whoami() -> 'acting_as') = 'null'::jsonb, 'stopped';
+  assert (select count(*) from public.groups) > 1, 'admin again';
+  assert exists (select 1 from public.audit_log where action = 'delete' and entity = 'submissions'
+    and actor = (select id from public.profiles where email = 'head1@columbia.edu')), 'audit keeps the real admin';
+  assert exists (select 1 from public.audit_log where action = 'act_as_start'), 'start logged';
+end $t$;
+reset role;
+-- expired rows are ignored
+insert into private.acting_as (admin_id, target_id, expires_at)
+  select a.id, s.id, now() - interval '1 minute' from public.profiles a, public.profiles s
+  where a.email = 'head1@columbia.edu' and s.email = 'st001@columbia.edu';
+select test.login('head1@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select count(*) from public.groups) > 1, 'expired act-as ignored'; end $t$;
+reset role;
+rollback;
+\echo ok  act as
+
 -- ── anon gets nothing ──
 set role anon;
 select test.fails($$select * from public.groups$$, 'permission denied%');

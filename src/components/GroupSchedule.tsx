@@ -182,12 +182,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             {missing.length === 0 ? (
               <p className="muted">Everyone has filled in.</p>
             ) : (
-              <>
-                <p style={{ marginBottom: 4 }}>{missing.map((p) => p.display_name).join(', ')}</p>
-                <p className="muted" style={{ fontSize: '0.85rem' }}>
-                  No reminders are sent. You can nudge them in the group thread.
-                </p>
-              </>
+              <p style={{ marginBottom: 4 }}>{missing.map((p) => p.display_name).join(', ')}</p>
             )}
           </div>
           <div>
@@ -276,7 +271,6 @@ function SetTimeForm({
       <div className="field">
         <label htmlFor="mt-loc">Location</label>
         <input id="mt-loc" type="text" value={location} onChange={(e) => setLocation(e.target.value)} />
-        <div className="hint">A room or a Zoom link.</div>
       </div>
       {existing && (
         <div className="field">

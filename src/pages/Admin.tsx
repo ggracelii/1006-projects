@@ -156,7 +156,6 @@ export function Dashboard() {
 }
 
 function EndOfSemester() {
-  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const exportAll = async () => {
@@ -197,37 +196,10 @@ function EndOfSemester() {
   return (
     <div className="section">
       <h2>End of semester</h2>
-      <p className="muted">
-        Export everything first. Deleting removes uploaded files, availability, messages, score sheets and scores. The roster, groups,
-        meetings and audit log stay.
-      </p>
       <div className="row">
         <button type="button" onClick={exportAll} disabled={busy}>
           {busy ? 'Exporting…' : 'Export everything (JSON)'}
         </button>
-        <ConfirmButton
-          label="Delete student data"
-          danger
-          title="Delete all student data?"
-          body={
-            <p>
-              This permanently deletes every uploaded file and all availability, messages, score sheets, scores and grading comments for
-              every group. It can't be undone. Export first.
-            </p>
-          }
-          confirmLabel="Delete everything listed"
-          typeToConfirm="DELETE STUDENT DATA"
-          onConfirm={async () => {
-            const subs = await fetchAll<{ storage_path: string | null }>('submissions', 'storage_path');
-            const paths = subs.map((s) => s.storage_path).filter((p): p is string => !!p);
-            for (let i = 0; i < paths.length; i += 100) {
-              const r = await supabase.storage.from('submissions').remove(paths.slice(i, i + 100));
-              if (r.error) throw new Error(r.error.message);
-            }
-            must(await supabase.rpc('delete_student_data', { confirm: 'DELETE STUDENT DATA' }));
-            qc.invalidateQueries();
-          }}
-        />
       </div>
       <ErrorMsg error={err} />
     </div>
@@ -312,7 +284,7 @@ interface PersonRow {
 }
 
 export function AdminPeople() {
-  const { viewAs, profile } = useAuth();
+  const { viewAs, realProfile: profile } = useAuth();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
@@ -361,8 +333,7 @@ export function AdminPeople() {
     );
 
   const startViewAs = async (p: PersonRow) => {
-    must(await supabase.rpc('log_view_as', { target_email: p.email }));
-    viewAs({ email: p.email, profileId: p.profile_id, role: p.role, name: p.preferred_name || p.legal_name });
+    await viewAs({ email: p.email, profileId: p.profile_id, role: p.role, name: p.preferred_name || p.legal_name });
     navigate('/');
   };
 

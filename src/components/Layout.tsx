@@ -67,8 +67,8 @@ export function Layout() {
             )}
           </nav>
           <div className="whoami">
-            <span className="name">{subject?.readOnly ? subject.name : profile?.preferred_name || profile?.email}</span>
-            {!subject?.readOnly && (
+            <span className="name">{subject?.readOnly || subject?.actingAs ? subject.name : profile?.preferred_name || profile?.email}</span>
+            {!subject?.readOnly && !subject?.actingAs && (
               <button type="button" className="link" onClick={() => signOut()}>
                 Sign out
               </button>
@@ -79,16 +79,17 @@ export function Layout() {
       <main>
         <Outlet />
       </main>
-      {subject?.readOnly && (
+      {(subject?.readOnly || subject?.actingAs) && (
         <div className="view-as-pill" role="status">
           <span>
-            Viewing as <strong>{subject.name}</strong> · {subject.role} · read-only
+            {subject.actingAs ? 'Acting as' : 'Viewing as'} <strong>{subject.name}</strong> · {subject.role}
+            {subject.readOnly && ' · read-only (not signed in yet)'}
           </span>
           <button
             type="button"
             className="primary"
-            onClick={() => {
-              viewAs(null);
+            onClick={async () => {
+              await viewAs(null);
               navigate('/admin/people');
             }}
           >

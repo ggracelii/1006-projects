@@ -69,7 +69,7 @@ export function AvailabilityEditor({
         <div>
           {open ? (
             <span>
-              Open until <strong>{fmtDateTime(w.closes_at)}</strong>
+              Please fill out by <strong>{fmtDateTime(w.closes_at)}</strong>
               {w.reopened && new Date(w.closes_at) <= new Date() && (
                 <span className="tag accent" style={{ marginLeft: 8 }}>
                   Reopened
