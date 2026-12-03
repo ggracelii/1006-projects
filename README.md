@@ -159,7 +159,7 @@ How the import behaves:
 - Imports are upserts.
 - A group listed in `groups.csv` ends up with exactly the members listed. Those students are moved out of any other group.
 - Groups not in the file are left alone.
-- Emails must be `@columbia.edu` or `@barnard.edu`, in lowercase; the import lowercases them for you.
+- Emails must be `@columbia.edu`, `@barnard.edu` or `@tc.columbia.edu`, in lowercase; the import lowercases them for you. Use the address Google sign-in reports (usually `uni@columbia.edu`), not a vanity alias like `first.last@columbia.edu`, or the roster check will block the student.
 
 ## Launch checklist
 

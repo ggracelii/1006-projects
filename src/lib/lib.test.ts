@@ -152,6 +152,11 @@ G2,ab1@columbia.edu;zz@columbia.edu,,Proj2`;
     expect(p.errors).toEqual([]);
     expect(p.groups[0].member_emails).toEqual(['ab1@columbia.edu', 'cd2@barnard.edu']);
   });
+  it('accepts Teachers College addresses but not other subdomains', () => {
+    const p = previewImport('uni,email,legal_name,role\nez1,ez1@tc.columbia.edu,Ezra Z,student\nqq1,qq1@cs.columbia.edu,Q Q,student', '');
+    expect(p.people[0].email).toBe('ez1@tc.columbia.edu');
+    expect(p.errors).toEqual([expect.stringContaining('qq1@cs.columbia.edu')]);
+  });
 });
 
 describe('notebook', () => {

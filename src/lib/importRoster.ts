@@ -21,7 +21,7 @@ export interface ImportPreview {
   warnings: string[];
 }
 
-const EMAIL_RE = /^[^@\s]+@(columbia|barnard)\.edu$/;
+const EMAIL_RE = /^[^@\s]+@(columbia|barnard|tc\.columbia)\.edu$/;
 
 /**
  * Validate people.csv (uni,email,legal_name,role) and groups.csv
@@ -48,7 +48,7 @@ export function previewImport(
       const email = r.email.toLowerCase();
       const uni = r.uni.toLowerCase();
       const role = r.role.toLowerCase() as Role;
-      if (!EMAIL_RE.test(email)) errors.push(`people.csv line ${line}: "${r.email}" must be a columbia.edu or barnard.edu address`);
+      if (!EMAIL_RE.test(email)) errors.push(`people.csv line ${line}: "${r.email}" must be a columbia.edu, barnard.edu or tc.columbia.edu address`);
       if (!uni) errors.push(`people.csv line ${line}: missing UNI`);
       if (!r.legal_name) errors.push(`people.csv line ${line}: missing legal name`);
       if (!['student', 'ta', 'admin'].includes(role))
