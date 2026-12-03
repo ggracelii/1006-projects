@@ -13,6 +13,7 @@ import { SubmissionsPanel } from '../components/Submissions';
 import { Thread } from '../components/Thread';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { useUnread } from '../lib/queries';
+import { AvailabilityPage } from './Student';
 
 /** TA home: one row per assigned group, sorted by next action needed. */
 export function MyGroups() {
@@ -60,6 +61,8 @@ export function GroupPage() {
   const people = peopleQ.data ?? [];
   const n = unread.data?.get(group.id) ?? 0;
   const base = `/groups/${group.id}`;
+  // Staff who are also listed as members (e.g. a test group) fill in availability like a student.
+  const isMember = people.some((p) => p.kind === 'student' && p.email === subject.email);
   return (
     <>
       <div className="page-head">
@@ -76,6 +79,7 @@ export function GroupPage() {
           Overview
         </NavLink>
         <NavLink to={`${base}/schedule`}>Schedule</NavLink>
+        {isMember && <NavLink to={`${base}/my-availability`}>My availability</NavLink>}
         <NavLink to={`${base}/submissions`}>Files</NavLink>
         <NavLink to={`${base}/grading`}>Grading</NavLink>
         <NavLink to={`${base}/thread`}>Thread{n > 0 && ` (${n})`}</NavLink>
@@ -84,6 +88,7 @@ export function GroupPage() {
       <Routes>
         <Route index element={<GroupOverview group={group} people={people} />} />
         <Route path="schedule" element={<GroupSchedule group={group} people={people} subject={subject} />} />
+        {isMember && <Route path="my-availability" element={<AvailabilityPage group={group} heading={false} />} />}
         <Route
           path="submissions"
           element={<SubmissionsPanel groupId={group.id} people={people} subject={subject} canUpload={subject.role === 'admin'} />}

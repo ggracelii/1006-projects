@@ -83,11 +83,11 @@ function HomeCard({ group }: { group: Group }) {
 }
 
 export function StudentAvailability() {
-  const subject = useSubject();
-  return <WithGroup>{(g) => <AvailabilityPage group={g} subjectEmail={subject.email} />}</WithGroup>;
+  return <WithGroup>{(g) => <AvailabilityPage group={g} />}</WithGroup>;
 }
 
-function AvailabilityPage({ group }: { group: Group; subjectEmail: string }) {
+/** The student availability page. Also shown on a group's page to staff who are members of that group. */
+export function AvailabilityPage({ group, heading = true }: { group: Group; heading?: boolean }) {
   const subject = useSubject();
   const winQ = useWindow(group.id);
   const availQ = useAvailability(winQ.data?.id);
@@ -100,9 +100,11 @@ function AvailabilityPage({ group }: { group: Group; subjectEmail: string }) {
   const students = (peopleQ.data ?? []).filter((p) => p.kind === 'student');
   return (
     <>
-      <div className="page-head">
-        <h1>Availability</h1>
-      </div>
+      {heading && (
+        <div className="page-head">
+          <h1>Availability</h1>
+        </div>
+      )}
       <div className="grid-2">
         <AvailabilityEditor window={w} rows={availQ.data ?? []} subject={subject} canEditWhenClosed={false} />
         <aside>
