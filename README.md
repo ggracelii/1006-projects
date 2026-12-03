@@ -17,10 +17,10 @@ A small web app for the ENGI 1006 final project code reviews (Dec 14–23, 2026)
 - **Admins** (the 2 head TAs and the professor) can:
   - import the roster and groups from CSV
   - set availability windows in bulk
+  - (staff actions are still recorded in the `audit_log` table; there is no page for it, so read it in the Supabase table editor)
   - edit the rubric
   - reassign TAs and move students
   - "View as" any student or TA: the app looks exactly as it does for them (read-only), with a "Return to admin" button in the corner
-  - read the audit log
   - export scores to CSV
   - export and then delete student data at the end of the semester
 
@@ -115,7 +115,6 @@ Do all of this while signed in as the **course Google account**, not a personal 
    - Set the review dates (Dec 14–23), daily hours, slot length and meeting length.
    - Set the location (default "CS@CU SLC in Schermerhorn") and the availability deadline.
    - Apply to all groups.
-   - Optionally set the upload-by date (when TAs would like files to look at; not the project deadline).
 10. **Rubric.** Edit it under Rubric before grading starts. It locks itself once any score exists. An admin can unlock it, and that is logged.
 
 **Free tier note:** free Supabase projects pause after about a week with no activity. Sign in once a week before December, or expect a one-click "restore" in the dashboard.
@@ -175,7 +174,7 @@ How the import behaves:
 - [ ] Supabase project and Google OAuth client are owned by the course account.
 - [ ] Sign-in tested with a real columbia.edu **student** account, not only staff.
 - [ ] Roster imported, and every group has a TA. Admin → Groups flags groups with none.
-- [ ] Windows set, availability deadline set, optional upload-by date set.
+- [ ] Windows set, availability deadline set.
 - [ ] Rubric final.
 - [ ] One end-to-end test run with a test group:
   1. Students fill in availability.

@@ -60,9 +60,6 @@ export function Thread({ groupId, people, subject }: { groupId: string; people: 
 
   return (
     <div className="stack" style={{ maxWidth: 720 }}>
-      <p className="muted" style={{ fontSize: '0.85rem' }}>
-        Visible to the group, its TA and head TAs. Not for grading questions. Refreshes every minute.
-      </p>
       {msgsQ.isLoading ? (
         <Loading />
       ) : msgsQ.error ? (

@@ -18,7 +18,6 @@ const AdminGroups = lazy(() => admin().then((m) => ({ default: m.AdminGroups }))
 const AdminPeople = lazy(() => admin().then((m) => ({ default: m.AdminPeople })));
 const AdminWindows = lazy(() => admin().then((m) => ({ default: m.AdminWindows })));
 const AdminImport = lazy(() => admin().then((m) => ({ default: m.AdminImport })));
-const AdminAudit = lazy(() => admin().then((m) => ({ default: m.AdminAudit })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -74,7 +73,6 @@ function Routed() {
               <Route path="admin/people" element={<AdminPeople />} />
               <Route path="admin/windows" element={<AdminWindows />} />
               <Route path="admin/import" element={<AdminImport />} />
-              <Route path="admin/audit" element={<AdminAudit />} />
             </>
           )}
           {role !== 'student' && (

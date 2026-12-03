@@ -62,7 +62,6 @@ export function Layout() {
                 <NavLink to="/rubric">Rubric</NavLink>
                 <NavLink to="/admin/windows">Windows</NavLink>
                 <NavLink to="/admin/import">Import</NavLink>
-                <NavLink to="/admin/audit">Audit log</NavLink>
                 <NavLink to="/profile">Profile</NavLink>
               </>
             )}

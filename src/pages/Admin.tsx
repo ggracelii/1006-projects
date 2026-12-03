@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
-import { useOverview, useSettings } from '../lib/queries';
+import { useOverview } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
 import { downloadText, toCsv } from '../lib/csv';
 import { exportRows, type RubricItem, type ScoreRow } from '../lib/grading';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
-import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
+import { fmtDateTime, fromNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 
@@ -500,7 +500,6 @@ export function AdminWindows() {
         reopened: boolean;
       }>('availability_windows'),
   });
-  const settingsQ = useSettings();
   const byGroup = new Map((windowsQ.data ?? []).map((w) => [w.group_id, w]));
   const [form, setForm] = useState({
     start_date: '2026-12-14',
@@ -514,8 +513,6 @@ export function AdminWindows() {
   });
   const [scope, setScope] = useState<'all' | 'some'>('all');
   const [chosen, setChosen] = useState<Set<string>>(new Set());
-  const [due, setDue] = useState<string | null>(null);
-  const dueValue = due ?? toNyInput(settingsQ.data?.submission_due_at ?? null);
 
   const save = useMutation({
     mutationFn: async () =>
@@ -538,20 +535,6 @@ export function AdminWindows() {
       qc.invalidateQueries({ queryKey: ['overview'] });
     },
   });
-  const saveDue = useMutation({
-    mutationFn: async () =>
-      must(
-        await supabase
-          .from('settings')
-          .update({ submission_due_at: dueValue ? fromNyInput(dueValue).toISOString() : null })
-          .eq('id', true),
-      ),
-    onSuccess: () => {
-      setDue(null);
-      qc.invalidateQueries({ queryKey: ['settings'] });
-    },
-  });
-
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value }));
   const count = scope === 'all' ? (groupsQ.data?.length ?? 0) : chosen.size;
@@ -721,37 +704,6 @@ export function AdminWindows() {
         </div>
       )}
 
-      {isAdmin && canEdit && (
-        <div className="card">
-          <h2>Upload-by date</h2>
-          <p className="muted">
-            Optional. Students see "Please upload by …" so TAs can look at files before the review. This is not the project deadline;
-            uploads here are not the official submission.
-          </p>
-          <div className="row" style={{ alignItems: 'flex-end' }}>
-            <div>
-              <label htmlFor="due">Upload by (Eastern)</label>
-              <input id="due" type="datetime-local" value={dueValue} onChange={(e) => setDue(e.target.value)} />
-            </div>
-            <button type="button" onClick={() => saveDue.mutate()} disabled={saveDue.isPending}>
-              Save date
-            </button>
-            {settingsQ.data?.submission_due_at && (
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  setDue('');
-                }}
-              >
-                Clear
-              </button>
-            )}
-            {saveDue.isSuccess && <span className="ok-text">Saved</span>}
-          </div>
-          <ErrorMsg error={saveDue.error} />
-        </div>
-      )}
     </>
   );
 }
@@ -885,189 +837,6 @@ export function AdminImport() {
           )}
         </div>
       )}
-    </>
-  );
-}
-
-// ───────────────────────── Audit log ─────────────────────────
-
-interface AuditRow {
-  id: number;
-  actor: string | null;
-  action: string;
-  entity: string;
-  entity_id: string | null;
-  group_id: string | null;
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-  at: string;
-}
-
-function diff(before: Record<string, unknown> | null, after: Record<string, unknown> | null) {
-  if (!before || !after) return null;
-  return Object.keys(after)
-    .filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]) && !['updated_at', 'updated_by'].includes(k))
-    .map((k) => `${k}: ${JSON.stringify(before[k])} → ${JSON.stringify(after[k])}`)
-    .join('; ');
-}
-
-export function AdminAudit() {
-  const [entity, setEntity] = useState('');
-  const [groupId, setGroupId] = useState('');
-  const [actor, setActor] = useState('');
-  const [page, setPage] = useState(0);
-  const lookups = useQuery({
-    queryKey: ['auditLookups'],
-    queryFn: async () => {
-      const [groups, profiles] = await Promise.all([
-        fetchAll<{ id: string; name: string }>('groups', 'id,name'),
-        fetchAll<{ id: string; email: string }>('profiles', 'id,email'),
-      ]);
-      return {
-        groups: new Map(groups.map((g) => [g.id, g.name])),
-        people: new Map(profiles.map((p) => [p.id, p.email])),
-        groupList: groups.sort((a, b) => a.name.localeCompare(b.name)),
-        peopleList: profiles.sort((a, b) => a.email.localeCompare(b.email)),
-      };
-    },
-  });
-  const q = useQuery({
-    queryKey: ['audit', entity, groupId, actor, page],
-    queryFn: async () => {
-      let qb = supabase
-        .from('audit_log')
-        .select('*')
-        .order('at', { ascending: false })
-        .range(page * 100, page * 100 + 99);
-      if (entity) qb = qb.eq('entity', entity);
-      if (groupId) qb = qb.eq('group_id', groupId);
-      if (actor) qb = qb.eq('actor', actor);
-      return must(await qb) as AuditRow[];
-    },
-  });
-  const L = lookups.data;
-  return (
-    <>
-      <div className="page-head">
-        <h1>Audit log</h1>
-      </div>
-      <div className="row" style={{ marginBottom: '0.75rem', alignItems: 'flex-end' }}>
-        <div>
-          <label htmlFor="a-ent">What</label>
-          <select
-            id="a-ent"
-            value={entity}
-            onChange={(e) => {
-              setEntity(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="">Everything</option>
-            {[
-              'meetings',
-              'scores',
-              'score_sheets',
-              'availability_windows',
-              'group_members',
-              'ta_assignments',
-              'groups',
-              'roster',
-              'rubric_items',
-              'submissions',
-              'settings',
-              'profiles',
-              'all',
-            ].map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="a-grp">Group</label>
-          <select
-            id="a-grp"
-            value={groupId}
-            onChange={(e) => {
-              setGroupId(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="">All groups</option>
-            {L?.groupList.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="a-act">By</label>
-          <select
-            id="a-act"
-            value={actor}
-            onChange={(e) => {
-              setActor(e.target.value);
-              setPage(0);
-            }}
-          >
-            <option value="">Anyone</option>
-            {L?.peopleList.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.email}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {q.isLoading ? (
-        <Loading />
-      ) : q.error ? (
-        <ErrorMsg error={q.error} />
-      ) : (q.data ?? []).length === 0 ? (
-        <Empty>No entries.</Empty>
-      ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>When</th>
-                <th>Who</th>
-                <th>Action</th>
-                <th>Group</th>
-                <th>Change</th>
-              </tr>
-            </thead>
-            <tbody>
-              {q.data!.map((r) => (
-                <tr key={r.id}>
-                  <td style={{ whiteSpace: 'nowrap', fontSize: '0.85rem' }}>{fmtDateTime(r.at)}</td>
-                  <td style={{ fontSize: '0.85rem' }}>
-                    {r.actor ? (L?.people.get(r.actor) ?? r.actor.slice(0, 8)) : <span className="faint">system</span>}
-                  </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {r.action} {r.entity}
-                  </td>
-                  <td style={{ fontSize: '0.85rem' }}>{r.group_id ? (L?.groups.get(r.group_id) ?? '') : ''}</td>
-                  <td style={{ fontSize: '0.8rem', maxWidth: 480, overflowWrap: 'anywhere' }}>
-                    {r.action === 'update' ? diff(r.before, r.after) : r.action === 'view_as' ? r.entity_id : r.entity_id}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div className="row" style={{ marginTop: '0.75rem' }}>
-        <button type="button" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
-          Newer
-        </button>
-        <button type="button" onClick={() => setPage((p) => p + 1)} disabled={(q.data?.length ?? 0) < 100}>
-          Older
-        </button>
-        <span className="muted">Page {page + 1}</span>
-      </div>
     </>
   );
 }

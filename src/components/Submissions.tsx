@@ -150,8 +150,14 @@ export function SubmissionsPanel({
           Please upload by <strong>{fmtDateTime(due)}</strong> so your TA can look before the review.
         </p>
       )}
-      {canUpload && !subject.readOnly && (
-        <div className="card stack">
+      {canUpload && (
+        // In admin "View as" the controls show exactly as the user sees them, but disabled.
+        <fieldset className="card stack" disabled={subject.readOnly} style={{ margin: 0, minWidth: 0 }}>
+          {subject.readOnly && (
+            <p className="muted" style={{ margin: 0 }}>
+              Uploading is turned off while viewing as someone else.
+            </p>
+          )}
           <div
             className={`dropzone${over ? ' over' : ''}`}
             onDragOver={(e) => {
@@ -159,7 +165,14 @@ export function SubmissionsPanel({
               setOver(true);
             }}
             onDragLeave={() => setOver(false)}
-            onDrop={onDrop}
+            onDrop={(e) => {
+              if (subject.readOnly) {
+                e.preventDefault();
+                setOver(false);
+                return;
+              }
+              onDrop(e);
+            }}
           >
             <p style={{ margin: '0 0 0.5rem' }}>Drag files here, or</p>
             <button type="button" onClick={() => fileInput.current?.click()} disabled={!!progress}>
@@ -213,7 +226,7 @@ export function SubmissionsPanel({
             </div>
           )}
           <ErrorMsg error={addLink.error} />
-        </div>
+        </fieldset>
       )}
 
       {subsQ.isLoading ? (

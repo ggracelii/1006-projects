@@ -125,7 +125,6 @@ function AvailabilityPage({ group }: { group: Group; subjectEmail: string }) {
 }
 
 export function StudentSubmissions() {
-  const subject = useSubject();
   return (
     <WithGroup>
       {(g) => (
@@ -133,7 +132,7 @@ export function StudentSubmissions() {
           <div className="page-head">
             <h1>Files for your TA</h1>
           </div>
-          <SubmissionsWithPeople groupId={g.id} canUpload={!subject.readOnly} />
+          <SubmissionsWithPeople groupId={g.id} canUpload />
         </>
       )}
     </WithGroup>
