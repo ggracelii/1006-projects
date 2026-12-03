@@ -87,6 +87,8 @@ Do all of this while signed in as the **course Google account**, not a personal 
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
 
    > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–06, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
+
+   > **Live (Dec 2, 2026):** <https://engi1006-hub.vercel.app>, a Vercel project `engi1006-hub` (Hobby) that deploys from `grace/hub-build`. Supabase Site URL and redirect URLs point there (plus `http://localhost:5179/**` for dev). The Google OAuth app is published (In production). Email sign-in is off.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.
 4. **Turn on Google sign-in.**
    1. In Google Cloud Console (course account), create a project. Under *OAuth consent screen*, choose External and add the `openid`, `email` and `profile` scopes. Publish the app: test mode only allows listed test users (100 max). The *Publish app* button stays disabled until Branding has an application home page and a privacy policy link on an authorized domain, so publish after the first deploy.
