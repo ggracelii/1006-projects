@@ -10,6 +10,7 @@ import { previewImport, type ImportPreview, type Role } from '../lib/importRoste
 import { fmtDateTime, fromNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
+import { groupLabel } from '../lib/groups';
 
 /** Page through a table past PostgREST's default 1000-row cap. */
 async function fetchAll<T>(table: string, select = '*'): Promise<T[]> {
@@ -364,7 +365,7 @@ export function AdminPeople() {
                       <option value="admin">admin</option>
                     </select>
                   </td>
-                  <td style={{ fontSize: '0.85rem' }}>{p.group || <span className="faint">—</span>}</td>
+                  <td style={{ fontSize: '0.85rem' }}>{p.group ? groupLabel(p.group) : <span className="faint">—</span>}</td>
                   <td>{p.profile_id ? 'Yes' : <span className="muted">No</span>}</td>
                   <td style={{ textAlign: 'right' }}>
                     {p.role !== 'admin' && (
@@ -497,7 +498,7 @@ export function AdminWindows() {
                   const w = byGroup.get(g.id);
                   return (
                     <tr key={g.id}>
-                      <td>{g.name}</td>
+                      <td>{groupLabel(g.name)}</td>
                       {w ? (
                         <>
                           <td>

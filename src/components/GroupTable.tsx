@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { StatusTag } from './ui';
 import { fmtRange } from '../lib/time';
 import type { OverviewRow } from '../lib/types';
+import { groupLabel } from '../lib/groups';
 
 /** What the TA should do next for a group, and a sort rank (lower = sooner). */
 export function nextAction(g: OverviewRow, now = new Date()): { rank: number; label: string } {
@@ -50,7 +51,7 @@ export function GroupTable({ rows, showTa, showTotals }: { rows: OverviewRow[]; 
                       navigate(`/groups/${g.group_id}`);
                     }}
                   >
-                    {g.name}
+                    {groupLabel(g.name)}
                   </a>
                 </td>
                 <td style={{ fontSize: '0.85rem' }}>{g.members.map((m) => m.name).join(', ')}</td>
