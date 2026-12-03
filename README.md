@@ -133,6 +133,12 @@ Do all of this while signed in as the **course Google account**, not a personal 
    These are baked in at build time, so **redeploy after changing them**.
 4. Deploy. `vercel.json` rewrites every path to `index.html`, so deep links like `/groups/…` work on reload.
 5. Add the final Vercel URL to Supabase *Site URL* and *Redirect URLs* (step 5 above). Then sign in once to confirm the OAuth round trip.
+6. **Publish the Google app.** In Google Auth Platform → Branding:
+   - Set *Application home page* to the production URL.
+   - Set *Privacy policy link* to `<production URL>/privacy`. This public page needs no sign-in.
+   - Add the production host (for example `engi1006-hub.vercel.app`) under *Authorized domains*.
+
+   Save, then go to Audience → *Publish app*. With only the `openid`, `email` and `profile` scopes, Google shouldn't require verification.
 
 **Licensing:** Vercel Hobby is limited to non-commercial use. This is an unpaid course tool, so it qualifies. If that ever changes, the same build runs unchanged on Cloudflare Pages or Netlify: build `npm run build`, output `dist`, same env vars. `public/_redirects` already handles single-page app routing on both.
 

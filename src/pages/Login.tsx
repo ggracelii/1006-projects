@@ -56,7 +56,7 @@ export function Login() {
         </button>
       )}
       <p className="faint" style={{ fontSize: '0.8rem', marginTop: '0.75rem' }}>
-        Use your Columbia, Barnard or Teachers College Google account.
+        Use your Columbia, Barnard or Teachers College Google account. <a href="/privacy">Privacy</a>
       </p>
       {passwordLoginEnabled && (
         <form onSubmit={withPassword} style={{ marginTop: '2rem' }} className="card">

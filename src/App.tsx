@@ -1,10 +1,11 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
 import { Login } from './pages/Login';
+import { Privacy } from './pages/Privacy';
 import { ProfilePage } from './pages/Profile';
 import { StudentAvailability, StudentHome, StudentSubmissions, StudentThread } from './pages/Student';
 import { GroupPage, MyGroups } from './pages/Staff';
@@ -27,6 +28,9 @@ const queryClient = new QueryClient({
 
 function Routed() {
   const { loading, session, profile, subject } = useAuth();
+  const { pathname } = useLocation();
+  // Public: Google's consent screen links here, so it must load without signing in.
+  if (pathname === '/privacy') return <Privacy />;
   if (loading) {
     return (
       <div className="center-page">
