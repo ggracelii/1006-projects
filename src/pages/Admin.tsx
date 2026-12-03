@@ -87,6 +87,7 @@ export function Dashboard() {
             review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
           };
         })
+        .filter((s) => !isTestGroup(s.group))
         .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
       downloadXlsx(`engi1006-scores-${today()}.xlsx`, scoreSheetRows(students, rubric, scores), 'Scores');
     } catch (e) {
