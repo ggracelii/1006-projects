@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth';
 import { must, supabase } from '../lib/supabase';
 import { ErrorMsg } from '../components/ui';
 import { TaAvailability } from '../components/TaAvailability';
+import { SwitchProfile } from '../components/SwitchProfile';
 
 /** Profile editor. With `firstVisit`, it's the one-screen check after the first sign-in (skippable). */
 export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
@@ -21,7 +22,13 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
     },
   });
   if (!profile) return null;
-  if (subject?.readOnly) return <p className="muted">Profiles can't be edited while viewing as someone else.</p>;
+  if (subject?.readOnly)
+    return (
+      <div style={{ maxWidth: 480 }} className="stack">
+        <SwitchProfile />
+        <p className="muted">Profiles can't be edited while viewing as someone else.</p>
+      </div>
+    );
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +42,11 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
 
   return (
     <>
+      {!firstVisit && (
+        <div style={{ maxWidth: 480, marginBottom: '1.5rem' }}>
+          <SwitchProfile />
+        </div>
+      )}
       <div className={firstVisit ? 'center-page' : undefined} style={firstVisit ? { marginTop: '8vh' } : { maxWidth: 480 }}>
         <h1>{firstVisit ? 'Check your details' : 'Profile'}</h1>
         {firstVisit && <p className="muted">This is how your group and TA will see you. You can change it later.</p>}
