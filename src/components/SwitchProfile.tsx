@@ -41,8 +41,7 @@ export function SwitchProfile() {
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Switch profile</h2>
       <p className="muted" style={{ margin: 0 }}>
-        Use the test profiles in {TEST_GROUP.replace(/^group\s+/i, 'group ')} to try the site as a student or TA. Anyone else: People →
-        View as.
+        Try the site as a student or TA in {TEST_GROUP}. To view another person, go to People → View as.
       </p>
       <div className="stack" style={{ gap: '0.4rem' }}>
         <div className="spread">

@@ -142,12 +142,11 @@ export function SubmissionsPanel({
   return (
     <div className="stack">
       <p className="muted" style={{ margin: 0 }}>
-        Files here are only a reference for your TA during the code review. This is <strong>not</strong> the official project
-        submission.
+        These files are for your TA to review. <strong>They do not count as your official project submission.</strong>
       </p>
       {due && (
         <p style={{ margin: 0 }}>
-          Please upload by <strong>{fmtDateTime(due)}</strong> so your TA can look before the review.
+          Upload by <strong>{fmtDateTime(due)}</strong> so your TA has time to review the files.
         </p>
       )}
       {canUpload && (
@@ -155,7 +154,7 @@ export function SubmissionsPanel({
         <fieldset className="card stack" disabled={subject.readOnly} style={{ margin: 0, minWidth: 0 }}>
           {subject.readOnly && (
             <p className="muted" style={{ margin: 0 }}>
-              Uploading is turned off while viewing as someone else.
+              File uploads are unavailable in this view.
             </p>
           )}
           <div
@@ -174,7 +173,7 @@ export function SubmissionsPanel({
               onDrop(e);
             }}
           >
-            <p style={{ margin: '0 0 0.5rem' }}>Drag files here, or</p>
+            <p style={{ margin: '0 0 0.5rem' }}>Drag files here or</p>
             <button type="button" onClick={() => fileInput.current?.click()} disabled={!!progress}>
               Upload files
             </button>
@@ -212,7 +211,7 @@ export function SubmissionsPanel({
               Add link without a file
             </button>
             <span className="faint" style={{ fontSize: '0.8rem' }}>
-              The link and note are also saved with any files you upload now.
+              New uploads will include this link and note.
             </span>
           </div>
           {progress && (
@@ -234,7 +233,7 @@ export function SubmissionsPanel({
       ) : subsQ.error ? (
         <ErrorMsg error={subsQ.error} />
       ) : subs.length === 0 ? (
-        <Empty>Nothing uploaded yet.</Empty>
+        <Empty>No files or links yet.</Empty>
       ) : (
         <div className="table-wrap">
           <table>

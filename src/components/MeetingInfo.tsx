@@ -63,7 +63,7 @@ export function MeetingStatusLine({
   if (!w)
     return (
       <p className="muted" style={{ margin: 0 }}>
-        Review times haven't been posted yet.
+        Your TA hasn't posted review times yet.
       </p>
     );
   const open = new Date(w.closes_at) > new Date() || w.reopened;
@@ -74,7 +74,7 @@ export function MeetingStatusLine({
       </p>
     );
   }
-  return <p style={{ margin: 0 }}>Waiting for your TA to pick a time.</p>;
+  return <p style={{ margin: 0 }}>Your TA will set the meeting time soon.</p>;
 }
 
 /** Yellow banner after a time change, until the member dismisses it. */

@@ -30,7 +30,8 @@ export function AvailabilityEditor({
   const [state, setState] = useState<SaveState>('idle');
   const [err, setErr] = useState<string | null>(null);
   const dirty = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
+  const revision = useRef(0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (!dirty.current) setMine(serverMine);
@@ -39,28 +40,35 @@ export function AvailabilityEditor({
   const open = new Date(w.closes_at) > new Date() || w.reopened;
   const disabled = subject.readOnly || !subject.profileId || (!open && !canEditWhenClosed);
 
-  const save = async (set: Set<string>) => {
-    setState('saving');
-    const { error } = await supabase.rpc('save_availability', { wid: w.id, slots: [...set] });
-    if (error) {
-      setState('error');
-      setErr(/row-level security/.test(error.message) ? 'availability is closed' : error.message);
-      return;
-    }
-    dirty.current = false;
-    setState('saved');
-    setErr(null);
-    qc.invalidateQueries({ queryKey: ['availability', w.id] });
-    qc.invalidateQueries({ queryKey: ['overview'] });
-  };
-
+  // Save complete strokes in order so an older request cannot overwrite a newer one.
   const onPaint = (next: Set<string>, done: boolean) => {
     dirty.current = true;
     setMine(next);
-    if (done) {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => save(next), 400);
-    }
+    const current = ++revision.current;
+    if (!done) return;
+    setState('saving');
+    saveQueue.current = saveQueue.current.then(async () => {
+      const { error } = await supabase.rpc('save_availability', { wid: w.id, slots: [...next] });
+      if (error) {
+        if (revision.current === current) {
+          setState('error');
+          setErr(/row-level security/.test(error.message) ? 'availability is closed' : error.message);
+        }
+        return;
+      }
+      qc.invalidateQueries({ queryKey: ['availability', w.id] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      if (revision.current === current) {
+        dirty.current = false;
+        setState('saved');
+        setErr(null);
+      }
+    }).catch((error: unknown) => {
+      if (revision.current === current) {
+        setState('error');
+        setErr(error instanceof Error ? error.message : String(error));
+      }
+    });
   };
 
   return (

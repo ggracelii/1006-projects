@@ -9,9 +9,9 @@ export function nextAction(g: OverviewRow, now = new Date()): { rank: number; la
   const closed = g.window_closes_at ? new Date(g.window_closes_at) <= now && !g.window_reopened : false;
   const allFilled = g.member_count > 0 && g.filled_count >= g.member_count;
   if (!g.meeting_starts) {
-    if (!g.window_closes_at) return { rank: 6, label: 'No window yet' };
-    if (closed || allFilled) return { rank: 0, label: 'Set time' };
-    return { rank: 3, label: 'Waiting for availability' };
+    if (!g.window_closes_at) return { rank: 6, label: 'Set review dates' };
+    if (closed || allFilled) return { rank: 0, label: 'Schedule meeting' };
+    return { rank: 3, label: 'Waiting for students' };
   }
   if (g.sheet_status === 'submitted') return { rank: 7, label: 'Done' };
   if (new Date(g.meeting_starts) <= now) return { rank: 1, label: g.sheet_status === 'draft' ? 'Finish grading' : 'Grade' };

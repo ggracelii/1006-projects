@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 export function Loading({ what = 'Loading' }: { what?: string }) {
   return (
@@ -48,6 +48,7 @@ export function ConfirmButton({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const confirmId = useId();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [typed, setTyped] = useState('');
@@ -72,10 +73,10 @@ export function ConfirmButton({
         <div className="stack">{body}</div>
         {typeToConfirm && (
           <div className="field" style={{ marginTop: '1rem' }}>
-            <label htmlFor="confirm-type">
+            <label htmlFor={confirmId}>
               Type <code>{typeToConfirm}</code> to confirm
             </label>
-            <input id="confirm-type" type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            <input id={confirmId} type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </div>
         )}
         <ErrorMsg error={err} />

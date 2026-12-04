@@ -26,7 +26,7 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
     return (
       <div style={{ maxWidth: 480 }} className="stack">
         <SwitchProfile />
-        <p className="muted">Profiles can't be edited while viewing as someone else.</p>
+        <p className="muted">You can't edit this profile in this view.</p>
       </div>
     );
 
@@ -49,7 +49,7 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
       )}
       <div className={firstVisit ? 'center-page' : undefined} style={firstVisit ? { marginTop: '8vh' } : { maxWidth: 480 }}>
         <h1>{firstVisit ? 'Check your details' : 'Profile'}</h1>
-        {firstVisit && <p className="muted">This is how your group and TA will see you. You can change it later.</p>}
+        {firstVisit && <p className="muted">Your group and TA will see these details. You can update them later.</p>}
         <form onSubmit={submit}>
           <div className="field">
             <label htmlFor="pn">Preferred name</label>

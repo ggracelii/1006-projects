@@ -14,7 +14,7 @@ function WithGroup({ children }: { children: (g: Group) => React.ReactNode }) {
   const q = useStudentGroup(s.email);
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorMsg error={q.error} />;
-  if (!q.data) return <Empty>You're not in a group yet. A head TA will add you; check back later.</Empty>;
+  if (!q.data) return <Empty>Your group hasn't been added yet. Check back later or ask a head TA.</Empty>;
   return <>{children(q.data)}</>;
 }
 
@@ -28,8 +28,8 @@ function HomeCard({ group }: { group: Group }) {
   const winQ = useWindow(group.id);
   const availQ = useAvailability(winQ.data?.id);
   const meetQ = useMeeting(group.id);
-  if (peopleQ.isLoading || winQ.isLoading || meetQ.isLoading) return <Loading />;
-  const err = peopleQ.error ?? winQ.error ?? meetQ.error;
+  if (peopleQ.isLoading || winQ.isLoading || meetQ.isLoading || (winQ.data && availQ.isLoading)) return <Loading />;
+  const err = peopleQ.error ?? winQ.error ?? meetQ.error ?? availQ.error;
   if (err) return <ErrorMsg error={err} />;
   const people = peopleQ.data ?? [];
   const members = people.filter((p) => p.kind === 'student');
@@ -93,9 +93,9 @@ export function AvailabilityPage({ group, heading = true }: { group: Group; head
   const availQ = useAvailability(winQ.data?.id);
   const peopleQ = useGroupPeople(group.id);
   if (winQ.isLoading || availQ.isLoading || peopleQ.isLoading) return <Loading />;
-  if (winQ.error) return <ErrorMsg error={winQ.error} />;
+  if (winQ.error || availQ.error || peopleQ.error) return <ErrorMsg error={winQ.error ?? availQ.error ?? peopleQ.error} />;
   const w = winQ.data;
-  if (!w) return <Empty>Review times haven't been posted yet. Check back soon.</Empty>;
+  if (!w) return <Empty>Your TA hasn't posted review times yet.</Empty>;
   const filled = new Set((availQ.data ?? []).map((r) => r.user_id));
   const students = (peopleQ.data ?? []).filter((p) => p.kind === 'student');
   return (
@@ -108,7 +108,7 @@ export function AvailabilityPage({ group, heading = true }: { group: Group; head
       <div className="grid-2">
         <AvailabilityEditor window={w} rows={availQ.data ?? []} subject={subject} canEditWhenClosed={false} />
         <aside>
-          <h3>Who has filled in</h3>
+          <h3>Availability from your group</h3>
           <ul style={{ paddingLeft: '1.1rem', margin: 0 }}>
             {students.map((s) => (
               <li key={s.email}>
@@ -117,7 +117,7 @@ export function AvailabilityPage({ group, heading = true }: { group: Group; head
             ))}
           </ul>
           <p className="muted" style={{ fontSize: '0.85rem', marginTop: '1rem' }}>
-            Meetings are {w.meeting_minutes} minutes, default location {w.default_location}.
+            Reviews last {w.meeting_minutes} minutes. Location: {w.default_location}.
           </p>
         </aside>
       </div>

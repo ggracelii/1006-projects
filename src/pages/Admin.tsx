@@ -539,7 +539,7 @@ export function AdminWindows() {
         <div className="card">
           <h2>Availability window</h2>
           <p className="muted">
-            All times are Eastern. Saving overwrites the window for the chosen groups; availability already entered is kept.
+            Times are Eastern. Saving updates the selected groups' review dates and deadline. Existing availability stays in place.
           </p>
           <div className="inline-fields">
             <div className="field">
@@ -578,7 +578,7 @@ export function AdminWindows() {
             </label>
             <label style={{ fontWeight: 400 }}>
               <input type="radio" checked={scope === 'some'} onChange={() => setScope('some')} />{' '}
-              {isAdmin ? 'Chosen groups' : 'Just some of my groups'}
+              Selected groups
             </label>
             {scope === 'some' && (
               <div
@@ -612,7 +612,7 @@ export function AdminWindows() {
               </div>
             )}
           </fieldset>
-          {!valid && <p className="error-text">Check the dates and hours; meeting length must be a multiple of 15 minutes.</p>}
+          {!valid && <p className="error-text">Check the dates and hours. Meeting length must be a multiple of 15 minutes.</p>}
           <ConfirmButton
             label="Save windows"
             className="primary"
@@ -671,8 +671,7 @@ export function AdminImport() {
       </div>
       <p>
         Upload <code>people.csv</code> (<code>uni, email, legal_name, role</code>) and/or <code>groups.csv</code> (
-        <code>group_name, member_emails, ta_email, project_title</code>; separate member emails with semicolons). Re-importing updates
-        existing people by email and groups by name.
+        <code>group_name, member_emails, ta_email, project_title</code>; separate member emails with semicolons). Importing again updates people by email and groups by name.
       </p>
       <div className="inline-fields" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
         <div className="card">
@@ -707,7 +706,7 @@ export function AdminImport() {
           </p>
           {preview.errors.length > 0 && (
             <div className="error-box" role="alert">
-              <strong>{preview.errors.length} problems. Fix the files and preview again; nothing has been saved.</strong>
+              <strong>{preview.errors.length} problems. Fix the CSV files, then preview again. Nothing has been saved.</strong>
               <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.2rem' }}>
                 {preview.errors.slice(0, 50).map((e, i) => (
                   <li key={i}>{e}</li>

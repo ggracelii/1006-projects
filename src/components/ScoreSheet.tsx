@@ -29,6 +29,8 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
   const [err, setErr] = useState<string | null>(null);
   const sheetId = useRef<string | null>(null);
   const pending = useRef(0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const lastSaveError = useRef<Error | null>(null);
 
   useEffect(() => {
     if (!sheetQ.data) return;
@@ -68,23 +70,27 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     return sheetId.current!;
   };
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = (fn: () => Promise<void>) => {
+    if (pending.current === 0) lastSaveError.current = null;
     pending.current++;
     setState('saving');
-    try {
-      await fn();
-      setState('saved');
-      setErr(null);
-    } catch (e) {
-      setState('error');
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      pending.current--;
-      if (pending.current === 0) {
-        qc.invalidateQueries({ queryKey: ['sheet', group.id] });
-        qc.invalidateQueries({ queryKey: ['overview'] });
+    // Blur events can arrive quickly; keep writes and the first sheet creation in order.
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        await fn();
+      } catch (e) {
+        lastSaveError.current = e instanceof Error ? e : new Error(String(e));
+      } finally {
+        pending.current--;
+        if (pending.current === 0) {
+          const error = lastSaveError.current;
+          setState(error ? 'error' : 'saved');
+          setErr(error?.message ?? null);
+          qc.invalidateQueries({ queryKey: ['sheet', group.id] });
+          qc.invalidateQueries({ queryKey: ['overview'] });
+        }
       }
-    }
+    });
   };
 
   const saveScore = (itemId: string, email: string | null) =>
@@ -124,6 +130,8 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
 
   const submit = useMutation({
     mutationFn: async () => {
+      await saveQueue.current;
+      if (lastSaveError.current) throw lastSaveError.current;
       await ensureSheet();
       must(await supabase.rpc('submit_score_sheet', { gid: group.id }));
     },
@@ -231,6 +239,7 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
                 </p>
               }
               confirmLabel="Submit scores"
+              disabled={state === 'saving' || state === 'error'}
               onConfirm={() => submit.mutateAsync()}
             />
           )}

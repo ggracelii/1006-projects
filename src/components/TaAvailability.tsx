@@ -42,32 +42,41 @@ export function TaAvailability({ subject }: { subject: Subject }) {
   const [state, setState] = useState<SaveState>('idle');
   const [err, setErr] = useState<string | null>(null);
   const dirty = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
+  const revision = useRef(0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!dirty.current) setMine(server);
   }, [server]);
 
   const disabled = subject.readOnly || !subject.profileId;
-  const save = async (set: Set<string>) => {
-    setState('saving');
-    const { error } = await supabase.rpc('save_ta_availability', { slots: [...set] });
-    if (error) {
-      setState('error');
-      setErr(error.message);
-      return;
-    }
-    dirty.current = false;
-    setState('saved');
-    setErr(null);
-    qc.invalidateQueries({ queryKey: ['taAvailability'] });
-  };
+  // Save complete strokes in order so an older request cannot overwrite a newer one.
   const onPaint = (next: Set<string>, done: boolean) => {
     dirty.current = true;
     setMine(next);
-    if (done) {
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => save(next), 400);
-    }
+    const current = ++revision.current;
+    if (!done) return;
+    setState('saving');
+    saveQueue.current = saveQueue.current.then(async () => {
+      const { error } = await supabase.rpc('save_ta_availability', { slots: [...next] });
+      if (error) {
+        if (revision.current === current) {
+          setState('error');
+          setErr(error.message);
+        }
+        return;
+      }
+      qc.invalidateQueries({ queryKey: ['taAvailability'] });
+      if (revision.current === current) {
+        dirty.current = false;
+        setState('saved');
+        setErr(null);
+      }
+    }).catch((error: unknown) => {
+      if (revision.current === current) {
+        setState('error');
+        setErr(error instanceof Error ? error.message : String(error));
+      }
+    });
   };
 
   return (
@@ -80,14 +89,14 @@ export function TaAvailability({ subject }: { subject: Subject }) {
         </div>
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Used for all your groups. Students don't see it. Changes save automatically.
+        Mark the times you're free. They apply to all your groups, and students can't see them. Changes save automatically.
       </p>
       {sched.isLoading || availQ.isLoading ? (
         <Loading />
-      ) : sched.error ? (
-        <ErrorMsg error={sched.error} />
+      ) : sched.error || availQ.error ? (
+        <ErrorMsg error={sched.error ?? availQ.error} />
       ) : !grid ? (
-        <Empty>None of your groups has a review window yet.</Empty>
+        <Empty>Review times haven't been set for your groups yet.</Empty>
       ) : (
         <>
           <AvailabilityGrid grid={grid} mode="paint" mine={mine} busy={busy} onPaint={disabled ? undefined : onPaint} disabled={disabled} />

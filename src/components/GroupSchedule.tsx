@@ -106,8 +106,9 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
     onSuccess: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
   });
 
-  if (winQ.isLoading || meetQ.isLoading) return <Loading />;
-  if (winQ.error) return <ErrorMsg error={winQ.error} />;
+  if (winQ.isLoading || meetQ.isLoading || (w && availQ.isLoading) || taAvailQ.isLoading || taSchedQ.isLoading) return <Loading />;
+  if (winQ.error || meetQ.error || availQ.error || taAvailQ.error || taSchedQ.error)
+    return <ErrorMsg error={winQ.error ?? meetQ.error ?? availQ.error ?? taAvailQ.error ?? taSchedQ.error} />;
   if (!w || !grid) return <Empty>No availability window for this group yet. A head TA creates windows on the Windows page.</Empty>;
 
   const open = new Date(w.closes_at) > new Date() || w.reopened;
@@ -136,7 +137,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
                 )}
               </h3>
               <div className="muted">
-                {meeting.location} · version {meeting.version}
+                {meeting.location}
               </div>
             </div>
             {canAct && (
@@ -166,7 +167,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
           <ErrorMsg error={lock.error ?? del.error} />
         </div>
       ) : (
-        <p className="muted">No meeting time set yet. Pick a slot below.</p>
+        <p className="muted">Pick a time below to schedule this review.</p>
       )}
 
       <div className="grid-2">
@@ -202,7 +203,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             </span>
             <span>
               <span className="sw" style={{ boxShadow: 'inset 0 0 0 2px #1d4a27' }} />
-              Everyone incl. TA
+              All students and a TA
             </span>
             <span>
               <span className="sw" style={{ background: '#2563eb' }} />
@@ -243,9 +244,9 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             </div>
           )}
           <div>
-            <h3>Best options</h3>
+            <h3>Times that work best</h3>
             {best.length === 0 ? (
-              <Empty>No overlapping times yet.</Empty>
+              <Empty>No time works for everyone yet.</Empty>
             ) : (
               <ol style={{ paddingLeft: '1.2rem', margin: 0 }}>
                 {best.map((b) => (
@@ -259,17 +260,17 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             )}
           </div>
           <div>
-            <h3>Not filled in yet</h3>
+            <h3>Still waiting on</h3>
             {missing.length === 0 ? (
-              <p className="muted">Everyone has filled in.</p>
+              <p className="muted">Everyone has shared their availability.</p>
             ) : (
               <p style={{ marginBottom: 4 }}>{missing.map((p) => p.display_name).join(', ')}</p>
             )}
           </div>
           <div>
-            <h3>Window</h3>
+            <h3>Availability window</h3>
             <p style={{ marginBottom: 6 }}>
-              {open ? 'Open' : 'Closed'} · fill-by {fmtDateTime(w.closes_at)}
+              {open ? 'Open' : 'Closed'} · due {fmtDateTime(w.closes_at)}
               {w.reopened && (
                 <span className="tag accent" style={{ marginLeft: 6 }}>
                   Reopened
@@ -300,7 +301,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
 
       {subject.role === 'ta' && (
         <p className="muted">
-          Your own availability is set once for all your groups on your <Link to="/profile">Profile</Link> page.
+          Set your own availability for all your groups on your <Link to="/profile">Profile</Link> page.
         </p>
       )}
     </div>

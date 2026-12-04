@@ -200,8 +200,7 @@ function AdminGroupTools({ group, people }: { group: Group; people: GroupPerson[
   const add = useMutation({
     mutationFn: async () => {
       const e = addEmail.trim().toLowerCase();
-      must(await supabase.from('group_members').delete().eq('email', e));
-      must(await supabase.from('group_members').insert({ group_id: group.id, email: e }));
+      must(await supabase.from('group_members').upsert({ group_id: group.id, email: e }, { onConflict: 'email' }));
     },
     onSuccess: () => {
       setAddEmail('');
@@ -282,8 +281,8 @@ function AdminGroupTools({ group, people }: { group: Group; people: GroupPerson[
             confirmLabel="Reassign"
             disabled={!ta || ta === currentTa}
             onConfirm={async () => {
-              must(await supabase.from('ta_assignments').delete().eq('group_id', group.id));
-              must(await supabase.from('ta_assignments').insert({ group_id: group.id, ta_email: ta }));
+              must(await supabase.from('ta_assignments').upsert({ group_id: group.id, ta_email: ta }));
+              must(await supabase.from('ta_assignments').delete().eq('group_id', group.id).neq('ta_email', ta));
               invalidate();
             }}
           />
