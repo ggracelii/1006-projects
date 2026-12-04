@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { configured, passwordLoginEnabled, supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 
+/** sessionStorage key: where to go once signed in (the page the link pointed at). */
+export const AFTER_LOGIN = 'hub.afterLogin';
+
 const NOT_ON_ROSTER = "This account isn't on the ENGI 1006 roster. Sign in with your Columbia or Barnard email, or contact a head TA.";
 
 export function Login() {
@@ -13,6 +16,8 @@ export function Login() {
 
   const google = async () => {
     setErr(null);
+    const here = window.location.pathname + window.location.search;
+    if (here !== '/') sessionStorage.setItem(AFTER_LOGIN, here);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } },

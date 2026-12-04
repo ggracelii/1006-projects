@@ -84,6 +84,7 @@ do $t$ begin
 end $t$;
 select test.fails($$select * from public.group_people(test.gid(2))$$, 'Not allowed');
 select test.fails($$select public.set_meeting_time(test.gid(1), now() + interval '9 days', now() + interval '9 days 30 min', 'Room')$$, 'Only the group''s TA%');
+select test.fails($$select public.delete_meeting(test.gid(1))$$, 'Only the group''s TA%');
 select test.fails($$update public.profiles set role = 'admin' where email = 'st001@columbia.edu'$$, 'Only admins%');
 select test.fails($$insert into public.groups (name) values ('Sneaky')$$, '%row-level security%');
 select test.fails($$insert into public.messages (group_id, author, body) values (test.gid(2), auth.uid(), 'hi')$$, '%row-level security%');
@@ -154,6 +155,7 @@ do $t$ begin
   assert (select version from public.meetings where group_id = test.gid(1)) = 2, 'version bumped on change';
   assert (select count(*) from public.meeting_changes) = 1, 'change recorded';
 end $t$;
+select test.fails($$select public.delete_meeting(test.gid(2))$$, 'Only the group''s TA%');
 select test.fails($$insert into public.meetings (group_id, starts_at, ends_at, location) values (test.gid(16), now(), now() + interval '1 hour', 'x')$$, '%row-level security%');
 -- Grading
 insert into public.score_sheets (group_id) values (test.gid(1));
@@ -326,6 +328,43 @@ do $t$ begin assert (select count(*) from public.ta_availability) = 1, 'other st
 reset role;
 rollback;
 \echo ok  TA availability
+
+-- ── TA deletes a meeting time ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+select public.delete_meeting(test.gid(1));
+do $t$ begin
+  assert (select count(*) from public.meetings where group_id = test.gid(1)) = 0, 'meeting deleted';
+  assert (select count(*) from public.meeting_changes) = 0, 'its change history goes too';
+end $t$;
+reset role;
+do $t$ begin
+  assert exists (select 1 from public.audit_log where entity = 'meetings' and action ilike '%delete%'), 'delete is audited';
+end $t$;
+rollback;
+\echo ok  delete meeting
+
+-- ── TA closes and reopens one group's availability ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+select public.set_window_open(test.gid(1), false);
+do $t$ begin
+  assert (select closes_at <= now() and not reopened from public.availability_windows where group_id = test.gid(1)), 'closed now';
+end $t$;
+select test.fails($$select public.set_window_open(test.gid(2), false)$$, 'Only the group''s TA%');
+select public.set_window_open(test.gid(1), true);
+do $t$ begin
+  assert (select reopened from public.availability_windows where group_id = test.gid(1)), 'reopened';
+end $t$;
+reset role;
+select test.login('st001@columbia.edu');
+set role authenticated;
+select test.fails($$select public.set_window_open(test.gid(1), false)$$, 'Only the group''s TA%');
+reset role;
+rollback;
+\echo ok  open/close one group
 
 -- ── Admin acts as a student ──
 begin;

@@ -12,7 +12,8 @@ A small web app for the ENGI 1006 final project code reviews (Dec 12–23, 2026)
 - **TAs** see their own groups. For each group they can:
   - set the availability window (days, hours, meeting length, location) and fill-by deadline for all their groups at once or for just some (Windows page)
   - set their own availability once on their Profile page (students never see it); it counts in every group they TA
-  - pick a meeting time from a heatmap of everyone's availability, then lock it. Slots where they already have another group's meeting show red
+  - pick a meeting time from a heatmap of everyone's availability, then lock it or delete it. The clicked slot is solid blue, the chosen meeting light blue, and slots where they already have another group's meeting show red
+  - close or reopen one group's availability from that group's scheduling page
   - read notebooks in the browser (read-only; no code runs)
   - grade with the rubric, then submit the score sheet
 - **Admins** (the 2 head TAs and the professor) can:
@@ -23,6 +24,8 @@ A small web app for the ENGI 1006 final project code reviews (Dec 12–23, 2026)
   - reassign TAs and move students
   - "View as" any student or TA: the server treats the admin as that person for up to 2 hours, so they can do everything that person can (post, upload, fill in availability); a "Return to admin" button sits in the corner. Things done this way belong to that person; start/stop is in `audit_log` with the real admin. People who haven't signed in yet have no account, so they are shown read-only.
   - export scores to Excel (.xlsx): UNI, TA, review date, one column per rubric item, total
+
+**Link for students:** <https://engi1006-hub.vercel.app/schedule>. It opens the student's availability page, going through Google sign-in first if needed.
 
 The app doesn't send any email. All times are stored in UTC and displayed in America/New_York.
 
@@ -86,7 +89,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
      ```
    - **Dashboard:** in the SQL editor, paste and run the four files in `supabase/migrations/` in filename order: `…01_schema`, `…02_security`, `…03_functions`, `…04_storage`.
 
-   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–09, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007 20261202000008 20261203000009`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
+   > **Status (Dec 2, 2026):** the real project `engi1006-hub` (ref `syruwvxdaefsonpvtywu`, East US, org "ENGI 1006") already has migrations 01–10, applied through the SQL editor. If you switch to the CLI later, first run `supabase migration repair --status applied 20261202000001 20261202000002 20261202000003 20261202000004 20261202000005 20261202000006 20261202000007 20261202000008 20261203000009 20261203000010`. Otherwise `db push` will try to apply them again and fail. Apply new migrations with `db push` from then on.
 
    > **Live (Dec 2, 2026):** <https://engi1006-hub.vercel.app>, a Vercel project `engi1006-hub` (Hobby) that deploys from `grace/hub-build`. Supabase Site URL and redirect URLs point there (plus `http://localhost:5179/**` for dev). The Google OAuth app is published (In production). Email sign-in is off.
 3. **Check storage.** Under Storage, a private bucket named `submissions` with a 10 MB limit should exist; migration 04 creates it. If the migration couldn't create it, add it by hand with the same name and settings. The storage policies in 04 apply either way.

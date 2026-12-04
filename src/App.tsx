@@ -1,10 +1,10 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Layout } from './components/Layout';
 import { Loading } from './components/ui';
-import { Login } from './pages/Login';
+import { AFTER_LOGIN, Login } from './pages/Login';
 import { Privacy } from './pages/Privacy';
 import { ProfilePage } from './pages/Profile';
 import { StudentAvailability, StudentHome, StudentSubmissions, StudentThread } from './pages/Student';
@@ -28,6 +28,17 @@ const queryClient = new QueryClient({
 function Routed() {
   const { loading, session, profile, subject } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const ready = !loading && !!session && !!profile && !!subject && (profile.profile_checked || subject.readOnly);
+  // A shared link (e.g. /schedule) survives the Google sign-in round trip, which always returns to "/".
+  useEffect(() => {
+    if (!ready) return;
+    const to = sessionStorage.getItem(AFTER_LOGIN);
+    if (to) {
+      sessionStorage.removeItem(AFTER_LOGIN);
+      navigate(to, { replace: true });
+    }
+  }, [ready, navigate]);
   // Public: Google's consent screen links here, so it must load without signing in.
   if (pathname === '/privacy') return <Privacy />;
   if (loading) {
@@ -55,6 +66,7 @@ function Routed() {
             <>
               <Route index element={<StudentHome />} />
               <Route path="availability" element={<StudentAvailability />} />
+              <Route path="schedule" element={<Navigate to="/availability" replace />} />
               <Route path="submissions" element={<StudentSubmissions />} />
               <Route path="thread" element={<StudentThread />} />
             </>

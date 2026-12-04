@@ -75,11 +75,31 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
     for (const [slot, names] of h.students) if (names.length === studentTotal && (h.tas.get(slot)?.length ?? 0) > 0) s.add(slot);
     return s;
   }, [h, studentTotal]);
+  // The chosen meeting time, shown blue on the grid.
+  const meetingSlots = useMemo(
+    () =>
+      grid && w && meeting
+        ? new Set(busySlots(grid.slots.flat(), w.slot_minutes, [{ ...meeting, group_id: group.id, group_name: group.name }]).keys())
+        : undefined,
+    [grid, w, meeting, group.id, group.name],
+  );
   const best = useMemo(() => (grid && w ? bestSlots(grid, w, persons, freeAdj, 6) : []), [grid, w, persons, freeAdj]);
 
-  const reopen = useMutation({
-    mutationFn: async (value: boolean) => must(await supabase.rpc('set_window_reopened', { gid: group.id, value })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['window', group.id] }),
+  const setOpen = useMutation({
+    mutationFn: async (value: boolean) => must(await supabase.rpc('set_window_open', { gid: group.id, value })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['window', group.id] });
+      qc.invalidateQueries({ queryKey: ['allWindows'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+    },
+  });
+  const del = useMutation({
+    mutationFn: async () => must(await supabase.rpc('delete_meeting', { gid: group.id })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['meeting', group.id] });
+      qc.invalidateQueries({ queryKey: ['taGroupsSchedule'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+    },
   });
   const lock = useMutation({
     mutationFn: async (value: boolean) => must(await supabase.rpc('set_meeting_locked', { gid: group.id, value })),
@@ -124,13 +144,26 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
                 <button type="button" onClick={() => lock.mutate(!meeting.locked)} disabled={lock.isPending}>
                   {meeting.locked ? 'Unlock (mark tentative)' : 'Lock'}
                 </button>
+                <ConfirmButton
+                  label="Delete"
+                  danger
+                  title="Delete the meeting time?"
+                  body={
+                    <p>
+                      The group goes back to having no meeting time ({fmtRange(meeting.starts_at, meeting.ends_at)} is removed). You can pick a
+                      new slot afterwards.
+                    </p>
+                  }
+                  confirmLabel="Delete"
+                  onConfirm={() => del.mutateAsync()}
+                />
               </div>
             )}
           </div>
           <div style={{ marginTop: '0.75rem' }}>
             <CalendarButtons cal={toCalendarMeeting(meeting, group.name, people)} />
           </div>
-          <ErrorMsg error={lock.error} />
+          <ErrorMsg error={lock.error ?? del.error} />
         </div>
       ) : (
         <p className="muted">No meeting time set yet. Pick a slot below.</p>
@@ -155,6 +188,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
               onSelect={setSelected}
               everyone={everyone}
               busy={busy}
+              meeting={meetingSlots}
             />
           )}
           <div className="legend">
@@ -170,6 +204,16 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
               <span className="sw" style={{ boxShadow: 'inset 0 0 0 2px #1d4a27' }} />
               Everyone incl. TA
             </span>
+            <span>
+              <span className="sw" style={{ background: '#2563eb' }} />
+              Selected
+            </span>
+            {meeting && (
+              <span>
+                <span className="sw" style={{ background: '#bfd4fb', boxShadow: 'inset 0 0 0 2px #2563eb' }} />
+                Meeting time
+              </span>
+            )}
             <span>
               <span className="sw" style={{ background: '#e58f8f' }} />
               TA has another group's meeting
@@ -232,12 +276,24 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
                 </span>
               )}
             </p>
-            {canAct && (w.reopened || new Date(w.closes_at) <= new Date()) && (
-              <button type="button" onClick={() => reopen.mutate(!w.reopened)} disabled={reopen.isPending}>
-                {w.reopened ? 'Close again' : 'Reopen for this group'}
-              </button>
-            )}
-            <ErrorMsg error={reopen.error} />
+            {canAct &&
+              (open ? (
+                <ConfirmButton
+                  label="Close now"
+                  title="Close availability for this group?"
+                  body={<p>Students in {group.name} can no longer change their availability. You can reopen it later.</p>}
+                  confirmLabel="Close now"
+                  onConfirm={() => setOpen.mutateAsync(false)}
+                />
+              ) : (
+                <ConfirmButton
+                  label="Reopen"
+                  title="Reopen availability for this group?"
+                  body={<p>Students in {group.name} can change their availability again until you close it.</p>}
+                  confirmLabel="Reopen"
+                  onConfirm={() => setOpen.mutateAsync(true)}
+                />
+              ))}
           </div>
         </aside>
       </div>

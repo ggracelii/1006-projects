@@ -441,7 +441,7 @@ export function AdminWindows() {
     slot_minutes: 20,
     meeting_minutes: 20,
     location: 'CS@CU SLC in Schermerhorn',
-    closes_at: '2026-12-11T23:59',
+    closes_at: '2026-12-10T23:59',
   });
   const [scope, setScope] = useState<'all' | 'some'>('all');
   const [chosen, setChosen] = useState<Set<string>>(new Set());
