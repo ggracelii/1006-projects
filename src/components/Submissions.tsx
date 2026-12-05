@@ -168,6 +168,9 @@ export function SubmissionsPanel({
       <p className="muted" style={{ margin: 0 }}>
         These files are for your TA to review. <strong>They do not count as your official project submission.</strong>
       </p>
+      <p className="muted" style={{ margin: 0 }}>
+        Files and links here are shared with your whole group: everyone in the group and your TA can see and open them.
+      </p>
       <dialog ref={ackDialog} onClose={() => setPending(null)}>
         <h2>This is not your official submission</h2>
         <div className="stack">
