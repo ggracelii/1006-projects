@@ -7,7 +7,7 @@ import { must, supabase } from '../lib/supabase';
 import { scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
 import { downloadXlsx } from '../lib/xlsx';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
-import { fmtDateTime, fromNyInput } from '../lib/time';
+import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, testGroupNote } from '../lib/groups';
@@ -427,7 +427,9 @@ export function AdminWindows() {
         end_date: string;
         day_start: string;
         day_end: string;
+        slot_minutes: number;
         meeting_minutes: number;
+        default_location: string;
         closes_at: string;
         reopened: boolean;
       }>('availability_windows'),
@@ -476,6 +478,25 @@ export function AdminWindows() {
     form.day_end > form.day_start &&
     form.closes_at &&
     form.meeting_minutes % form.slot_minutes === 0;
+  // Nothing to save when every chosen group already has exactly these settings.
+  const targetIds = scope === 'all' ? (groupsQ.data ?? []).map((g) => g.id) : [...chosen];
+  const unchanged =
+    !!windowsQ.data &&
+    targetIds.length > 0 &&
+    targetIds.every((id) => {
+      const w = byGroup.get(id);
+      return (
+        !!w &&
+        w.start_date === form.start_date &&
+        w.end_date === form.end_date &&
+        w.day_start.slice(0, 5) === form.day_start &&
+        w.day_end.slice(0, 5) === form.day_end &&
+        w.slot_minutes === form.slot_minutes &&
+        w.meeting_minutes === form.meeting_minutes &&
+        w.default_location === form.location.trim() &&
+        toNyInput(w.closes_at) === form.closes_at
+      );
+    });
 
   return (
     <>
@@ -612,7 +633,8 @@ export function AdminWindows() {
               </div>
             )}
           </fieldset>
-          {!valid && <p className="error-text">Check the dates and hours. Meeting length must be a multiple of 15 minutes.</p>}
+          {!valid && <p className="error-text">Check the dates and hours. Meeting length must be a multiple of {form.slot_minutes} minutes.</p>}
+          {valid && unchanged && count > 0 && <p className="muted">These groups already have these settings.</p>}
           <ConfirmButton
             label="Save windows"
             className="primary"
@@ -624,7 +646,7 @@ export function AdminWindows() {
               </p>
             }
             confirmLabel={`Save for ${count} groups`}
-            disabled={!valid || count === 0}
+            disabled={!valid || count === 0 || unchanged}
             onConfirm={() => save.mutateAsync()}
           />
           {save.isSuccess && (

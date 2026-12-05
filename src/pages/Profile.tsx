@@ -22,6 +22,10 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
     },
   });
   if (!profile) return null;
+  const dirty =
+    (preferred.trim() || null) !== (profile.preferred_name ?? null) ||
+    (contact.trim() || null) !== (profile.contact_email ?? profile.email) ||
+    (pronouns.trim() || null) !== (profile.pronouns ?? null);
   if (subject?.readOnly)
     return (
       <div style={{ maxWidth: 480 }} className="stack">
@@ -67,7 +71,8 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
             Signed in as <span className="mono">{profile.email}</span>
           </p>
           <div className="row">
-            <button type="submit" className="primary" disabled={save.isPending}>
+            {/* First visit: Save also marks the profile checked, so it's always available there. */}
+            <button type="submit" className="primary" disabled={save.isPending || (!firstVisit && !dirty)}>
               Save
             </button>
             {firstVisit && (
@@ -75,7 +80,7 @@ export function ProfilePage({ firstVisit = false }: { firstVisit?: boolean }) {
                 Skip for now
               </button>
             )}
-            {save.isSuccess && !firstVisit && <span className="ok-text">Saved</span>}
+            {save.isSuccess && !firstVisit && !dirty && <span className="ok-text">Saved</span>}
           </div>
           <ErrorMsg error={save.error} />
         </form>
