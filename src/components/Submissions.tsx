@@ -55,6 +55,11 @@ export function SubmissionsPanel({
   const [progress, setProgress] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Students confirm, every time, that this isn't the official (Gradescope) submission.
+  const ackDialog = useRef<HTMLDialogElement>(null);
+  const [pending, setPending] = useState<{ kind: 'files'; files: File[] } | { kind: 'link' } | null>(null);
+  const [ack, setAck] = useState(false);
+  const mustAck = subject.role === 'student';
   const subs = subsQ.data ?? [];
   const byProfile = new Map(people.filter((p) => p.profile_id).map((p) => [p.profile_id!, p.display_name]));
 
@@ -128,11 +133,30 @@ export function SubmissionsPanel({
     refresh();
   };
 
+  const ask = (p: { kind: 'files'; files: File[] } | { kind: 'link' }) => {
+    if (p.kind === 'files' && p.files.length === 0) return;
+    if (!mustAck) {
+      if (p.kind === 'files') upload(p.files);
+      else addLink.mutate();
+      return;
+    }
+    setPending(p);
+    setAck(false);
+    ackDialog.current?.showModal();
+  };
+  const confirmAck = () => {
+    const p = pending;
+    ackDialog.current?.close();
+    if (!p) return;
+    if (p.kind === 'files') upload(p.files);
+    else addLink.mutate();
+  };
+
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setOver(false);
     if (!canUpload) return;
-    upload([...e.dataTransfer.files]);
+    ask({ kind: 'files', files: [...e.dataTransfer.files] });
   };
 
   const canDelete = (s: Submission) =>
@@ -144,6 +168,41 @@ export function SubmissionsPanel({
       <p className="muted" style={{ margin: 0 }}>
         These files are for your TA to review. <strong>They do not count as your official project submission.</strong>
       </p>
+      <dialog ref={ackDialog} onClose={() => setPending(null)}>
+        <h2>This is not your official submission</h2>
+        <div className="stack">
+          <p
+            style={{
+              margin: 0,
+              padding: '0.6rem 0.85rem',
+              border: '1px solid var(--amber-border)',
+              borderRadius: 'var(--radius)',
+              background: 'var(--amber-soft)',
+              color: 'var(--amber)',
+            }}
+          >
+            {pending?.kind === 'files'
+              ? `You're uploading ${pending.files.length === 1 ? pending.files[0].name : `${pending.files.length} files`} for your TA to look at during the code review.`
+              : "You're adding a link for your TA to look at during the code review."}{' '}
+            It does not count as your project submission.
+          </p>
+          <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontWeight: 400 }}>
+            <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} style={{ marginTop: '0.2rem', width: 'auto' }} />
+            <span>
+              I acknowledge that this is <strong>NOT</strong> an official submission, and that I must submit my project on{' '}
+              <strong>Gradescope</strong> by the official project deadline.
+            </span>
+          </label>
+        </div>
+        <div className="row" style={{ marginTop: '1.25rem', justifyContent: 'flex-end' }}>
+          <button type="button" onClick={() => ackDialog.current?.close()}>
+            Cancel
+          </button>
+          <button type="button" className="primary" disabled={!ack} onClick={confirmAck}>
+            {pending?.kind === 'files' ? 'Upload' : 'Add link'}
+          </button>
+        </div>
+      </dialog>
       {due && (
         <p style={{ margin: 0 }}>
           Upload by <strong>{fmtDateTime(due)}</strong> so your TA has time to review the files.
@@ -184,7 +243,7 @@ export function SubmissionsPanel({
               accept={ALLOWED.map((x) => `.${x}`).join(',')}
               className="sr-only"
               onChange={(e) => {
-                upload([...(e.target.files ?? [])]);
+                ask({ kind: 'files', files: [...(e.target.files ?? [])] });
                 e.target.value = '';
               }}
             />
@@ -205,7 +264,7 @@ export function SubmissionsPanel({
           <div className="row">
             <button
               type="button"
-              onClick={() => addLink.mutate()}
+              onClick={() => ask({ kind: 'link' })}
               disabled={!/^https:\/\/github\.com\//.test(repoUrl.trim()) || addLink.isPending}
             >
               Add link without a file
