@@ -101,7 +101,8 @@ describe('calendar', () => {
     expect(ics).toContain('SEQUENCE:3');
     expect(ics).toContain('DTSTART:20261208T190000Z');
     expect(ics).toContain('DTEND:20261208T193000Z');
-    expect(ics).toContain('SUMMARY:ENGI 1006 code review — Group 001');
+    expect(ics).toContain('SUMMARY:ENGI 1006 code review\r\n');
+    expect(ics).toContain('Group: Group 001');
     expect(ics.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
   });
   it('escapes and folds per RFC 5545', () => {

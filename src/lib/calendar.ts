@@ -21,8 +21,9 @@ export function icsDate(d: string | Date): string {
     .replace(/\.\d{3}/, '');
 }
 
-export function eventTitle(m: CalendarMeeting) {
-  return `ENGI 1006 code review — ${m.groupName}`;
+// The group number is in the description, not the title.
+export function eventTitle() {
+  return 'ENGI 1006 code review';
 }
 
 export function eventDescription(m: CalendarMeeting) {
@@ -38,7 +39,7 @@ export function eventDescription(m: CalendarMeeting) {
 export function googleCalendarUrl(m: CalendarMeeting): string {
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: eventTitle(m),
+    text: eventTitle(),
     dates: `${icsDate(m.starts_at)}/${icsDate(m.ends_at)}`,
     details: eventDescription(m),
     location: m.location,
@@ -92,7 +93,7 @@ export function buildIcs(m: CalendarMeeting, now = new Date()): string {
     `LAST-MODIFIED:${icsDate(m.updatedAt ?? now)}`,
     `DTSTART:${icsDate(m.starts_at)}`,
     `DTEND:${icsDate(m.ends_at)}`,
-    `SUMMARY:${icsEscape(eventTitle(m))}`,
+    `SUMMARY:${icsEscape(eventTitle())}`,
     `DESCRIPTION:${icsEscape(eventDescription(m))}`,
     `LOCATION:${icsEscape(m.location)}`,
     `URL:${m.siteUrl}`,
