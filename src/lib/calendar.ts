@@ -25,7 +25,7 @@ export function icsDate(d: string | Date): string {
 
 // The group number is in the description, not the title.
 export function eventTitle() {
-  return 'ENGI 1006 code review';
+  return '[ENGI1006] Final Project Code Review';
 }
 
 export function eventDescription(m: CalendarMeeting) {
