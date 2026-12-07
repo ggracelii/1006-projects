@@ -114,6 +114,9 @@ describe('calendar', () => {
     const url = new URL(googleCalendarUrl(m));
     expect(url.searchParams.get('dates')).toBe('20261208T190000Z/20261208T193000Z');
     expect(url.searchParams.get('action')).toBe('TEMPLATE');
+    expect(url.searchParams.get('add')).toBeNull();
+    const invite = new URL(googleCalendarUrl({ ...m, guests: ['a@columbia.edu', 'b@barnard.edu', 'a@columbia.edu'] }));
+    expect(invite.searchParams.get('add')).toBe('a@columbia.edu,b@barnard.edu');
   });
 });
 

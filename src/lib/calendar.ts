@@ -11,6 +11,8 @@ export interface CalendarMeeting {
   ta: string;
   siteUrl: string;
   updatedAt?: string;
+  /** Emails added as guests on the Google Calendar event (the TA's invite). Students' own button has none. */
+  guests?: string[];
 }
 
 /** 20261208T190000Z */
@@ -45,6 +47,7 @@ export function googleCalendarUrl(m: CalendarMeeting): string {
     location: m.location,
     ctz: 'America/New_York',
   });
+  if (m.guests?.length) params.set('add', [...new Set(m.guests)].join(','));
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 

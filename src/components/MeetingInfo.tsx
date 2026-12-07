@@ -29,7 +29,7 @@ export function CalendarButtons({ cal }: { cal: CalendarMeeting }) {
   return (
     <div className="row">
       <a className="btn" href={googleCalendarUrl(cal)} target="_blank" rel="noopener noreferrer">
-        Add to Google Calendar
+        {cal.guests?.length ? `Create Google Calendar invite (${cal.guests.length} students)` : 'Add to Google Calendar'}
       </a>
       <button type="button" onClick={() => downloadIcs(cal)}>
         Download .ics

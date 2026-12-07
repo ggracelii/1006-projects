@@ -164,7 +164,13 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             )}
           </div>
           <div style={{ marginTop: '0.75rem' }}>
-            <CalendarButtons cal={toCalendarMeeting(meeting, group.name, people)} />
+            {/* Staff: the Google Calendar event comes with the group's students as guests (their roster email). */}
+            <CalendarButtons
+              cal={{
+                ...toCalendarMeeting(meeting, group.name, people),
+                guests: canAct ? people.filter((p) => p.kind === 'student').map((p) => p.email) : undefined,
+              }}
+            />
           </div>
           {canAct && (
             <div style={{ marginTop: '0.75rem' }}>
