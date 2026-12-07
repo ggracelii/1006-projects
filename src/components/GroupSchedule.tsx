@@ -8,9 +8,10 @@ import { bestSlots, buildGrid, heat, isoKey, type Person } from '../lib/slots';
 import { busySlots, useAvailability, useMeeting, useTaAvailability, useTaGroupsSchedule, useWindow } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
 import { fmtDateTime, fmtRange, fromNyInput, toNyInput } from '../lib/time';
-import type { Group, GroupPerson } from '../lib/types';
-import { useAuth, type Subject } from '../lib/auth';
-import { confirmationEmail, gmailComposeUrl, nudgeEmail, type Email } from '../lib/email';
+import type { Group, GroupPerson, Meeting } from '../lib/types';
+import type { Subject } from '../lib/auth';
+import { confirmationEmail, nudgeEmail } from '../lib/email';
+import { EmailButton } from './EmailButton';
 
 /** Staff view of a group's scheduling: heatmap, best options, set/change/lock the meeting. */
 export function GroupSchedule({ group, people, subject }: { group: Group; people: GroupPerson[]; subject: Subject }) {
@@ -167,11 +168,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
           </div>
           {canAct && (
             <div style={{ marginTop: '0.75rem' }}>
-              <EmailButton
-                label="Send confirmation email"
-                email={confirmationEmail(meeting)}
-                recipients={people.filter((p) => p.kind === 'student')}
-              />
+              <ConfirmationSent key={`${meeting.id}.${meeting.version}`} meeting={meeting} people={people} />
             </div>
           )}
           <ErrorMsg error={lock.error ?? del.error} />
@@ -216,12 +213,12 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
               All students and a TA
             </span>
             <span>
-              <span className="sw" style={{ background: '#2563eb' }} />
+              <span className="sw" style={{ background: '#bfd4fb', boxShadow: 'inset 0 0 0 2px #2563eb' }} />
               Selected
             </span>
             {meeting && (
               <span>
-                <span className="sw" style={{ background: '#bfd4fb', boxShadow: 'inset 0 0 0 2px #2563eb' }} />
+                <span className="sw" style={{ background: '#2563eb' }} />
                 Meeting time
               </span>
             )}
@@ -276,7 +273,11 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             ) : (
               <>
                 <p style={{ marginBottom: 6 }}>{missing.map((p) => p.display_name).join(', ')}</p>
-                {canAct && <EmailButton label="Nudge students" email={nudgeEmail(w.closes_at)} recipients={missing} />}
+                {canAct && <EmailButton
+                    label="Nudge students"
+                    email={nudgeEmail(w.closes_at)}
+                    recipients={missing.map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
+                  />}
               </>
             )}
           </div>
@@ -424,34 +425,37 @@ function SetTimeForm({
   );
 }
 
-/** Opens a template email in the TA's Gmail, students in Bcc, after a reminder to check and sign it. */
-function EmailButton({ label, email, recipients }: { label: string; email: Email; recipients: GroupPerson[] }) {
-  const { realProfile } = useAuth();
-  const bcc = recipients.map((p) => p.contact_email || p.email);
+/**
+ * "Confirmation email sent" tick, kept in this browser only (no database change). It ticks itself when the
+ * Gmail draft is opened, and resets when the meeting time or place changes (new version).
+ */
+function ConfirmationSent({ meeting, people }: { meeting: Meeting; people: GroupPerson[] }) {
+  const key = `hub.confirmationSent.${meeting.id}.${meeting.version}`;
+  const [sent, setSentState] = useState(() => localStorage.getItem(key) === '1');
+  const [auto, setAuto] = useState(false);
+  const setSent = (v: boolean, automatic = false) => {
+    if (v) localStorage.setItem(key, '1');
+    else localStorage.removeItem(key);
+    setSentState(v);
+    setAuto(automatic && v);
+  };
   return (
-    <ConfirmButton
-      label={label}
-      title="This is a template email"
-      body={
-        <>
-          <p style={{ margin: 0 }}>
-            Gmail opens in a new tab with a draft to{' '}
-            <strong>
-              {bcc.length} student{bcc.length === 1 ? '' : 's'}
-            </strong>{' '}
-            in Bcc ({recipients.map((p) => p.display_name).join(', ')}). Nothing is sent until you press Send.
-          </p>
-          <p style={{ margin: 0 }}>
-            Please <strong>adjust the date, time and location as needed</strong>, and <strong>make sure you sign off</strong> (check
-            that your signature is there).
-          </p>
-        </>
-      }
-      confirmLabel="Open in Gmail"
-      disabled={bcc.length === 0}
-      onConfirm={() => {
-        window.open(gmailComposeUrl(email, bcc, realProfile?.email), '_blank', 'noopener');
-      }}
-    />
+    <div className="row" style={{ alignItems: 'center', gap: '0.75rem' }}>
+      <EmailButton
+        label="Send confirmation email"
+        email={confirmationEmail(meeting)}
+        recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
+        onOpened={() => setSent(true, true)}
+      />
+      <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontWeight: 400, margin: 0 }}>
+        <input type="checkbox" checked={sent} onChange={(e) => setSent(e.target.checked)} style={{ width: 'auto' }} />
+        Confirmation email sent
+      </label>
+      {sent && auto && (
+        <span className="faint" style={{ fontSize: '0.8rem' }}>
+          Ticked when you opened the draft. Please double-check, and untick it if you didn't send it.
+        </span>
+      )}
+    </div>
   );
 }

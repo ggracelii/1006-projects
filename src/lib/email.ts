@@ -34,8 +34,24 @@ const placeOf = (location: string) =>
 
 const scheduleLink = () => `${SITE_URL.replace(/\/$/, '')}/schedule`;
 
-/** Reminder for students who haven't entered availability. */
-export function nudgeEmail(closesAt: string): Email {
+/**
+ * Reminder for students who haven't entered availability.
+ * `fromTa: false` is the head-TA version sent across all groups ("your TA" instead of "I").
+ */
+export function nudgeEmail(closesAt: string, { fromTa = true }: { fromTa?: boolean } = {}): Email {
+  const ta = fromTa
+    ? {
+        confirm: 'I’ll confirm a time by email and Google Calendar invite',
+        meet: 'Unless I tell you otherwise, we’ll meet at the CS@CU Student Learning Center on the third floor of Schermerhorn. I’ll let you know if the location changes.',
+        share: 'if you’d like me to look at it before the review',
+        help: 'please email me ASAP.',
+      }
+    : {
+        confirm: 'your TA will confirm a time by email and Google Calendar invite',
+        meet: 'Unless your TA tells you otherwise, reviews take place at the CS@CU Student Learning Center on the third floor of Schermerhorn. Your TA will let you know if the location changes.',
+        share: 'if you’d like your TA to look at it before the review',
+        help: 'please reply to this email ASAP.',
+      };
   return {
     subject: '[ACTION REQUIRED] ENGI1006 Final Project Code Review',
     body: [
@@ -49,16 +65,16 @@ export function nudgeEmail(closesAt: string): Email {
       '',
       'Please only mark times after you expect to have finished and submitted your project. Your review could be scheduled for the first slot you select. We can’t hold your code review until your project is complete and has been submitted.',
       '',
-      'Once everyone in your group has entered their availability, I’ll confirm a time by email and Google Calendar invite. The time will also appear on the site’s home page. Unless I tell you otherwise, we’ll meet at the CS@CU Student Learning Center on the third floor of Schermerhorn. I’ll let you know if the location changes.',
+      `Once everyone in your group has entered their availability, ${ta.confirm}. The time will also appear on the site’s home page. ${ta.meet}`,
       '',
       'You can also use the site to:',
       '- See your group members, TA, and meeting time on Home',
       '- Check who has entered their times on Availability',
-      '- Share a notebook or GitHub link through Files if you’d like me to look at it before the review (this does not count as your official project submission)',
+      `- Share a notebook or GitHub link through Files ${ta.share} (this does not count as your official project submission)`,
       '- Message the group through Thread',
       '- Set your preferred name and pronouns in Profile',
       '',
-      'If your group details look wrong or you can’t sign in, please email me ASAP.',
+      `If your group details look wrong or you can’t sign in, ${ta.help}`,
       '',
       'Best,',
     ].join('\n'),

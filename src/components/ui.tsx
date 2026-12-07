@@ -36,6 +36,7 @@ export function ConfirmButton({
   disabled,
   typeToConfirm,
   className,
+  confirmDisabled,
 }: {
   label: string;
   title: string;
@@ -46,6 +47,8 @@ export function ConfirmButton({
   disabled?: boolean;
   typeToConfirm?: string;
   className?: string;
+  /** Keeps the dialog's confirm button off until something inside the dialog is done. */
+  confirmDisabled?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const confirmId = useId();
@@ -87,7 +90,7 @@ export function ConfirmButton({
           <button
             type="button"
             className={danger ? 'danger' : 'primary'}
-            disabled={busy || (!!typeToConfirm && typed !== typeToConfirm)}
+            disabled={busy || confirmDisabled || (!!typeToConfirm && typed !== typeToConfirm)}
             onClick={async () => {
               setBusy(true);
               setErr(null);

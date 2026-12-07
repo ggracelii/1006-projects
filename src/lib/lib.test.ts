@@ -242,6 +242,10 @@ describe('template emails', () => {
     expect(n.subject).toBe('[ACTION REQUIRED] ENGI1006 Final Project Code Review');
     expect(n.body).toContain('by Thursday, Dec 10 at 11:59 PM (ET): ');
     expect(n.body).toContain('/schedule');
+    expect(n.body).toContain('I’ll confirm a time');
+    const all = nudgeEmail('2026-12-11T04:59:00Z', { fromTa: false });
+    expect(all.body).toContain('your TA will confirm a time');
+    expect(all.body).not.toMatch(/\bI’ll\b|\bme\b/);
     const c = confirmationEmail({ starts_at: '2026-12-12T19:00:00Z', ends_at: '2026-12-12T19:20:00Z', location: 'CS@CU SLC in Schermerhorn' });
     expect(c.subject).toBe('ENGI1006 Code Review Scheduled');
     expect(c.body).toContain('Saturday, Dec 12 at 2:00–2:20 PM (ET)');

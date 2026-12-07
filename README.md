@@ -12,7 +12,8 @@ A small web app for the ENGI 1006 final project code reviews (Dec 12–23, 2026)
 - **TAs** see their own groups. For each group they can:
   - set the availability window (days, hours, meeting length, location) and fill-by deadline for all their groups at once or for just some (Windows page)
   - set their own availability once on their Profile page (students never see it); it counts in every group they TA
-  - pick a meeting time from a heatmap of everyone's availability, then lock it or delete it. The clicked slot is solid blue, the chosen meeting light blue, and slots where they already have another group's meeting show red
+  - pick a meeting time from a heatmap of everyone's availability, then lock it or delete it. The chosen meeting is solid blue, the clicked slot light blue, and slots where they already have another group's meeting show red
+  - open template emails in their own Gmail, students always in Bcc: **Nudge students** (those who haven't entered availability) and **Send confirmation email** (with a "sent" tick kept in that browser). Admins also get **Nudge all students** on the Groups page
   - close or reopen one group's availability from that group's scheduling page
   - read notebooks in the browser (read-only; no code runs)
   - grade with the rubric, then submit the score sheet
