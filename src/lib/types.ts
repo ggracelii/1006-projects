@@ -50,6 +50,10 @@ export interface Meeting {
   locked: boolean;
   version: number;
   updated_at: string;
+  /** Meeting version the "confirmation email sent" tick was set on; it counts only while this equals `version`. */
+  confirmation_sent_version: number | null;
+  confirmation_sent_at: string | null;
+  confirmation_sent_by: string | null;
 }
 
 export interface MeetingChange {

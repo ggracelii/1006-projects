@@ -168,7 +168,7 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
           </div>
           {canAct && (
             <div style={{ marginTop: '0.75rem' }}>
-              <ConfirmationSent key={`${meeting.id}.${meeting.version}`} meeting={meeting} people={people} />
+              <ConfirmationSent key={`${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
             </div>
           )}
           <ErrorMsg error={lock.error ?? del.error} />
@@ -426,36 +426,56 @@ function SetTimeForm({
 }
 
 /**
- * "Confirmation email sent" tick, kept in this browser only (no database change). It ticks itself when the
- * Gmail draft is opened, and resets when the meeting time or place changes (new version).
+ * "Confirmation email sent" tick, shared with the group's other TAs and admins. It ticks itself when the Gmail
+ * draft is opened, and only counts for the current meeting version, so changing the time or place clears it.
  */
-function ConfirmationSent({ meeting, people }: { meeting: Meeting; people: GroupPerson[] }) {
-  const key = `hub.confirmationSent.${meeting.id}.${meeting.version}`;
-  const [sent, setSentState] = useState(() => localStorage.getItem(key) === '1');
+function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group: Group; people: GroupPerson[] }) {
+  const qc = useQueryClient();
   const [auto, setAuto] = useState(false);
-  const setSent = (v: boolean, automatic = false) => {
-    if (v) localStorage.setItem(key, '1');
-    else localStorage.removeItem(key);
-    setSentState(v);
+  const sentOnServer = meeting.confirmation_sent_version === meeting.version;
+  const mark = useMutation({
+    mutationFn: async (value: boolean) => must(await supabase.rpc('set_confirmation_sent', { gid: group.id, value })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
+  });
+  // Show the click right away; fall back to the server once it answers.
+  const sent = mark.isPending ? !!mark.variables : sentOnServer;
+  const by = people.find((p) => p.profile_id && p.profile_id === meeting.confirmation_sent_by)?.display_name;
+  const set = (v: boolean, automatic = false) => {
     setAuto(automatic && v);
+    mark.mutate(v);
   };
   return (
-    <div className="row" style={{ alignItems: 'center', gap: '0.75rem' }}>
-      <EmailButton
-        label="Send confirmation email"
-        email={confirmationEmail(meeting)}
-        recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
-        onOpened={() => setSent(true, true)}
-      />
-      <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontWeight: 400, margin: 0 }}>
-        <input type="checkbox" checked={sent} onChange={(e) => setSent(e.target.checked)} style={{ width: 'auto' }} />
-        Confirmation email sent
-      </label>
+    <div className="stack" style={{ gap: '0.35rem' }}>
+      <div className="row" style={{ alignItems: 'center', gap: '0.75rem' }}>
+        <EmailButton
+          label="Send confirmation email"
+          email={confirmationEmail(meeting)}
+          recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
+          onOpened={() => set(true, true)}
+        />
+        <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontWeight: 400, margin: 0 }}>
+          <input
+            type="checkbox"
+            checked={sent}
+            disabled={mark.isPending}
+            onChange={(e) => set(e.target.checked)}
+            style={{ width: 'auto' }}
+          />
+          Confirmation email sent
+        </label>
+        {sent && !auto && sentOnServer && meeting.confirmation_sent_at && (
+          <span className="faint" style={{ fontSize: '0.8rem' }}>
+            Marked {by ? `by ${by} ` : ''}
+            {fmtDateTime(meeting.confirmation_sent_at)}
+          </span>
+        )}
+      </div>
       {sent && auto && (
         <span className="faint" style={{ fontSize: '0.8rem' }}>
           Ticked when you opened the draft. Please double-check, and untick it if you didn't send it.
         </span>
       )}
+      <ErrorMsg error={mark.error} />
     </div>
   );
 }

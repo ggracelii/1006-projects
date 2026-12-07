@@ -345,6 +345,27 @@ end $t$;
 rollback;
 \echo ok  delete meeting
 
+-- ── Confirmation email sent: shared, cleared by a time change ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+select public.set_confirmation_sent(test.gid(1), true);
+do $t$ begin
+  assert (select confirmation_sent_version = version and confirmation_sent_by = auth.uid() from public.meetings where group_id = test.gid(1)), 'marked sent';
+end $t$;
+select public.set_meeting_time(test.gid(1), '2026-12-17 16:00 America/New_York', '2026-12-17 16:20 America/New_York', 'CS@CU SLC in Schermerhorn', 'moved');
+do $t$ begin
+  assert (select confirmation_sent_version is distinct from version from public.meetings where group_id = test.gid(1)), 'time change clears it';
+end $t$;
+select test.fails($$select public.set_confirmation_sent(test.gid(2), true)$$, 'Only the group''s TA%');
+reset role;
+select test.login('st001@columbia.edu');
+set role authenticated;
+select test.fails($$select public.set_confirmation_sent(test.gid(1), true)$$, 'Only the group''s TA%');
+reset role;
+rollback;
+\echo ok  confirmation sent
+
 -- ── TA closes and reopens one group's availability ──
 begin;
 select test.login('ta01@columbia.edu');
