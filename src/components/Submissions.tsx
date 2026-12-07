@@ -57,7 +57,8 @@ export function SubmissionsPanel({
   const fileInput = useRef<HTMLInputElement>(null);
   // Students confirm, every time, that this isn't the official (Gradescope) submission.
   const ackDialog = useRef<HTMLDialogElement>(null);
-  const [pending, setPending] = useState<{ kind: 'files'; files: File[] } | { kind: 'link' } | null>(null);
+  type Pending = { kind: 'files'; files: File[] } | { kind: 'pick' } | { kind: 'link' };
+  const [pending, setPending] = useState<Pending | null>(null);
   const [ack, setAck] = useState(false);
   const mustAck = subject.role === 'student';
   const subs = subsQ.data ?? [];
@@ -133,13 +134,14 @@ export function SubmissionsPanel({
     refresh();
   };
 
-  const ask = (p: { kind: 'files'; files: File[] } | { kind: 'link' }) => {
+  const run = (p: Pending) => {
+    if (p.kind === 'files') upload(p.files);
+    else if (p.kind === 'pick') fileInput.current?.click();
+    else addLink.mutate();
+  };
+  const ask = (p: Pending) => {
     if (p.kind === 'files' && p.files.length === 0) return;
-    if (!mustAck) {
-      if (p.kind === 'files') upload(p.files);
-      else addLink.mutate();
-      return;
-    }
+    if (!mustAck) return run(p);
     setPending(p);
     setAck(false);
     ackDialog.current?.showModal();
@@ -147,9 +149,7 @@ export function SubmissionsPanel({
   const confirmAck = () => {
     const p = pending;
     ackDialog.current?.close();
-    if (!p) return;
-    if (p.kind === 'files') upload(p.files);
-    else addLink.mutate();
+    if (p) run(p); // a click, so the browser still lets us open the file chooser
   };
 
   const onDrop = (e: DragEvent) => {
@@ -172,7 +172,7 @@ export function SubmissionsPanel({
         Files and links here are shared with your whole group: everyone in the group and your TA can see and open them.
       </p>
       <dialog ref={ackDialog} onClose={() => setPending(null)}>
-        <h2>This is not your official submission</h2>
+        <h2>{pending?.kind === 'files' ? 'Double-check before uploading' : 'This is not your official submission'}</h2>
         <div className="stack">
           <p
             style={{
@@ -185,10 +185,21 @@ export function SubmissionsPanel({
             }}
           >
             {pending?.kind === 'files'
-              ? `You're uploading ${pending.files.length === 1 ? pending.files[0].name : `${pending.files.length} files`} for your TA to look at during the code review.`
-              : "You're adding a link for your TA to look at during the code review."}{' '}
+              ? `You're about to upload ${pending.files.length === 1 ? 'this file' : `these ${pending.files.length} files`} for your TA to look at during the code review.`
+              : pending?.kind === 'pick'
+                ? "You're about to upload files for your TA to look at during the code review."
+                : "You're adding a link for your TA to look at during the code review."}{' '}
             It does not count as your project submission.
           </p>
+          {pending?.kind === 'files' && (
+            <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.9rem' }}>
+              {pending.files.map((f, i) => (
+                <li key={`${f.name}-${i}`} className="mono">
+                  {f.name} <span className="faint">({sizeLabel(f.size)})</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', fontWeight: 400 }}>
             <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} style={{ marginTop: '0.2rem', width: 'auto' }} />
             <span>
@@ -202,7 +213,7 @@ export function SubmissionsPanel({
             Cancel
           </button>
           <button type="button" className="primary" disabled={!ack} onClick={confirmAck}>
-            {pending?.kind === 'files' ? 'Upload' : 'Add link'}
+            {pending?.kind === 'link' ? 'Add link' : pending?.kind === 'pick' ? 'Choose files' : 'Upload'}
           </button>
         </div>
       </dialog>
@@ -236,7 +247,7 @@ export function SubmissionsPanel({
             }}
           >
             <p style={{ margin: '0 0 0.5rem' }}>Drag files here or</p>
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={!!progress}>
+            <button type="button" onClick={() => ask({ kind: 'pick' })} disabled={!!progress}>
               Upload files
             </button>
             <input
@@ -246,6 +257,7 @@ export function SubmissionsPanel({
               accept={ALLOWED.map((x) => `.${x}`).join(',')}
               className="sr-only"
               onChange={(e) => {
+                // Students confirm again once they see which files they picked.
                 ask({ kind: 'files', files: [...(e.target.files ?? [])] });
                 e.target.value = '';
               }}
