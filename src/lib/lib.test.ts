@@ -8,6 +8,9 @@ import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
 import { scoreSheetRows, type RubricItem } from './grading';
 import { buildXlsx, crc32 } from './xlsx';
+import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail } from './email';
+import { sortGroups } from '../components/GroupTable';
+import type { OverviewRow } from './types';
 
 describe('time zones', () => {
   it('converts New York wall time to UTC in winter (EST, UTC-5)', () => {
@@ -226,5 +229,56 @@ describe('score spreadsheet', () => {
     ]);
     expect([z[0], z[1], z[2], z[3]]).toEqual([0x50, 0x4b, 3, 4]);
     expect(new TextDecoder().decode(z)).toContain('<v>12</v>');
+  });
+});
+
+describe('template emails', () => {
+  it('formats Eastern dates', () => {
+    expect(fmtLong('2026-12-11T04:59:00Z')).toBe('Thursday, Dec 10 at 11:59 PM');
+    expect(fmtLongRange('2026-12-12T19:00:00Z', '2026-12-12T19:20:00Z')).toBe('Saturday, Dec 12 at 2:00–2:20 PM');
+  });
+  it('builds the nudge and confirmation', () => {
+    const n = nudgeEmail('2026-12-11T04:59:00Z');
+    expect(n.subject).toBe('[ACTION REQUIRED] ENGI1006 Final Project Code Review');
+    expect(n.body).toContain('by Thursday, Dec 10 at 11:59 PM (ET): ');
+    expect(n.body).toContain('/schedule');
+    const c = confirmationEmail({ starts_at: '2026-12-12T19:00:00Z', ends_at: '2026-12-12T19:20:00Z', location: 'CS@CU SLC in Schermerhorn' });
+    expect(c.subject).toBe('ENGI1006 Code Review Scheduled');
+    expect(c.body).toContain('Saturday, Dec 12 at 2:00–2:20 PM (ET)');
+    expect(c.body).toContain('CS@CU Student Learning Center on the third floor of Schermerhorn');
+  });
+  it('puts students only in Bcc', () => {
+    const u = new URL(gmailComposeUrl({ subject: 's', body: 'b' }, ['a@columbia.edu', 'b@columbia.edu', 'a@columbia.edu'], 'ta@columbia.edu'));
+    expect(u.searchParams.get('bcc')).toBe('a@columbia.edu,b@columbia.edu');
+    expect(u.searchParams.get('to')).toBeNull();
+    expect(u.searchParams.get('cc')).toBeNull();
+    expect(u.searchParams.get('authuser')).toBe('ta@columbia.edu');
+  });
+});
+
+describe('group table sorting', () => {
+  const row = (name: string, extra: Partial<OverviewRow> = {}): OverviewRow => ({
+    group_id: name, name, project_title: null, members: [], tas: [], member_count: 3, filled_count: 0,
+    window_closes_at: null, window_reopened: null, meeting_starts: null, meeting_ends: null, meeting_locked: null,
+    meeting_location: null, submission_count: 0, last_submission_at: null, sheet_status: 'not_started',
+    written_total: null, review_total: null, ...extra,
+  });
+  const rows = [
+    row('Group 010', { meeting_starts: '2026-12-14T15:00:00Z', sheet_status: 'submitted', tas: [{ email: 'b', name: 'Bo' }] }),
+    row('Group 002', { tas: [{ email: 'a', name: 'Al' }] }),
+    row('Group 100', { meeting_starts: '2026-12-12T15:00:00Z', sheet_status: 'draft' }),
+  ];
+  const names = (r: OverviewRow[]) => r.map((g) => g.name.slice(-3));
+  it('sorts group numbers numerically both ways', () => {
+    expect(names(sortGroups(rows, 'group', 'asc'))).toEqual(['002', '010', '100']);
+    expect(names(sortGroups(rows, 'group', 'desc'))).toEqual(['100', '010', '002']);
+  });
+  it('puts blanks last in either direction', () => {
+    expect(names(sortGroups(rows, 'meeting', 'asc'))).toEqual(['100', '010', '002']);
+    expect(names(sortGroups(rows, 'meeting', 'desc'))).toEqual(['010', '100', '002']);
+    expect(names(sortGroups(rows, 'ta', 'desc'))).toEqual(['010', '002', '100']);
+  });
+  it('sorts scores by sheet status', () => {
+    expect(names(sortGroups(rows, 'scores', 'asc'))).toEqual(['002', '100', '010']);
   });
 });

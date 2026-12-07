@@ -9,7 +9,8 @@ import { busySlots, useAvailability, useMeeting, useTaAvailability, useTaGroupsS
 import { must, supabase } from '../lib/supabase';
 import { fmtDateTime, fmtRange, fromNyInput, toNyInput } from '../lib/time';
 import type { Group, GroupPerson } from '../lib/types';
-import type { Subject } from '../lib/auth';
+import { useAuth, type Subject } from '../lib/auth';
+import { confirmationEmail, gmailComposeUrl, nudgeEmail, type Email } from '../lib/email';
 
 /** Staff view of a group's scheduling: heatmap, best options, set/change/lock the meeting. */
 export function GroupSchedule({ group, people, subject }: { group: Group; people: GroupPerson[]; subject: Subject }) {
@@ -164,6 +165,15 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
           <div style={{ marginTop: '0.75rem' }}>
             <CalendarButtons cal={toCalendarMeeting(meeting, group.name, people)} />
           </div>
+          {canAct && (
+            <div style={{ marginTop: '0.75rem' }}>
+              <EmailButton
+                label="Send confirmation email"
+                email={confirmationEmail(meeting)}
+                recipients={people.filter((p) => p.kind === 'student')}
+              />
+            </div>
+          )}
           <ErrorMsg error={lock.error ?? del.error} />
         </div>
       ) : (
@@ -264,7 +274,10 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             {missing.length === 0 ? (
               <p className="muted">Everyone has shared their availability.</p>
             ) : (
-              <p style={{ marginBottom: 4 }}>{missing.map((p) => p.display_name).join(', ')}</p>
+              <>
+                <p style={{ marginBottom: 6 }}>{missing.map((p) => p.display_name).join(', ')}</p>
+                {canAct && <EmailButton label="Nudge students" email={nudgeEmail(w.closes_at)} recipients={missing} />}
+              </>
             )}
           </div>
           <div>
@@ -408,5 +421,37 @@ function SetTimeForm({
       />
       {save.isSuccess && <p className="ok-text">Time changed.</p>}
     </div>
+  );
+}
+
+/** Opens a template email in the TA's Gmail, students in Bcc, after a reminder to check and sign it. */
+function EmailButton({ label, email, recipients }: { label: string; email: Email; recipients: GroupPerson[] }) {
+  const { realProfile } = useAuth();
+  const bcc = recipients.map((p) => p.contact_email || p.email);
+  return (
+    <ConfirmButton
+      label={label}
+      title="This is a template email"
+      body={
+        <>
+          <p style={{ margin: 0 }}>
+            Gmail opens in a new tab with a draft to{' '}
+            <strong>
+              {bcc.length} student{bcc.length === 1 ? '' : 's'}
+            </strong>{' '}
+            in Bcc ({recipients.map((p) => p.display_name).join(', ')}). Nothing is sent until you press Send.
+          </p>
+          <p style={{ margin: 0 }}>
+            Please <strong>adjust the date, time and location as needed</strong>, and <strong>make sure you sign off</strong> (check
+            that your signature is there).
+          </p>
+        </>
+      }
+      confirmLabel="Open in Gmail"
+      disabled={bcc.length === 0}
+      onConfirm={() => {
+        window.open(gmailComposeUrl(email, bcc, realProfile?.email), '_blank', 'noopener');
+      }}
+    />
   );
 }
