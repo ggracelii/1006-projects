@@ -262,3 +262,11 @@ dialog::backdrop { background: rgba(20, 20, 20, 0.35); }
   .view-as-pill span { min-width: 0; overflow-wrap: anywhere; }
   .view-as-pill button { flex: 0 0 auto; }
 }
+
+/* Sortable table headers */
+th .sort-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; font: inherit; color: inherit; }
+th .sort-btn:hover, th .sort-btn.active { color: var(--text); }
+th .sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+th .sort-arrow { font-size: 0.7rem; opacity: 0.45; }
+th .sort-btn.active .sort-arrow { opacity: 1; }
+th.num .sort-btn { justify-content: flex-end; }

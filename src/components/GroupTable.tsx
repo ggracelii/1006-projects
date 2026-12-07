@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { StatusTag } from './ui';
 import { fmtRange } from '../lib/time';
@@ -19,27 +20,96 @@ export function nextAction(g: OverviewRow, now = new Date()): { rank: number; la
   return { rank: 4, label: 'Meeting scheduled' };
 }
 
+type SortKey = 'group' | 'ta' | 'meeting' | 'scores' | 'written' | 'review' | 'next';
+const SHEET_ORDER = { not_started: 0, draft: 1, submitted: 2 } as const;
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+/** Compare two rows on one column, ascending. Empty values (no TA, no meeting, no score) are handled by the caller. */
+function value(g: OverviewRow, key: SortKey): string | number | null {
+  switch (key) {
+    case 'group':
+      return groupLabel(g.name);
+    case 'ta':
+      return g.tas.map((t) => t.name).join(', ') || null;
+    case 'meeting':
+      return g.meeting_starts ? new Date(g.meeting_starts).getTime() : null;
+    case 'scores':
+      return SHEET_ORDER[g.sheet_status];
+    case 'written':
+      return g.written_total;
+    case 'review':
+      return g.review_total;
+    case 'next':
+      return nextAction(g).rank;
+  }
+}
+
+export function sortGroups(rows: OverviewRow[], key: SortKey, dir: 'asc' | 'desc'): OverviewRow[] {
+  const sign = dir === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = value(a, key);
+    const y = value(b, key);
+    // Blanks always go last, whichever direction.
+    if (x == null || y == null) return x == null && y == null ? byName(a.name, b.name) : x == null ? 1 : -1;
+    const c = typeof x === 'number' && typeof y === 'number' ? x - y : byName(String(x), String(y));
+    return c * sign || byName(a.name, b.name);
+  });
+}
+
+function SortTh({
+  k,
+  label,
+  num,
+  sort,
+  onSort,
+}: {
+  k: SortKey;
+  label: string;
+  num?: boolean;
+  sort: { key: SortKey; dir: 'asc' | 'desc' } | null;
+  onSort: (k: SortKey) => void;
+}) {
+  const active = sort?.key === k;
+  return (
+    <th className={num ? 'num' : undefined} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className={`sort-btn${active ? ' active' : ''}`} onClick={() => onSort(k)}>
+        {label}
+        <span className="sort-arrow" aria-hidden="true">
+          {active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}
+        </span>
+      </button>
+    </th>
+  );
+}
+
 export function GroupTable({ rows, showTa, showTotals }: { rows: OverviewRow[]; showTa?: boolean; showTotals?: boolean }) {
   const navigate = useNavigate();
+  // No column chosen: keep the order the page passed in (most urgent first).
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const sorted = useMemo(() => (sort ? sortGroups(rows, sort.key, sort.dir) : rows), [rows, sort]);
+  // Click: ascending, then descending, then back to the default order.
+  const cycle = (key: SortKey) =>
+    setSort((s) => (s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null));
+  const th = (k: SortKey, label: string, num?: boolean) => <SortTh k={k} label={label} num={num} sort={sort} onSort={cycle} />;
   return (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Group</th>
+            {th('group', 'Group')}
             <th>Members</th>
-            {showTa && <th>TA</th>}
+            {showTa && th('ta', 'TA')}
             <th className="num">Availability</th>
-            <th>Meeting</th>
+            {th('meeting', 'Meeting')}
             <th className="num">Files</th>
-            <th>Scores</th>
-            {showTotals && <th className="num">Written</th>}
-            {showTotals && <th className="num">Review (sum)</th>}
-            <th>Next</th>
+            {th('scores', 'Scores')}
+            {showTotals && th('written', 'Written', true)}
+            {showTotals && th('review', 'Review (sum)', true)}
+            {th('next', 'Next')}
           </tr>
         </thead>
         <tbody>
-          {rows.map((g) => {
+          {sorted.map((g) => {
             const na = nextAction(g);
             return (
               <tr key={g.group_id} className="clickable" onClick={() => navigate(`/groups/${g.group_id}`)}>
