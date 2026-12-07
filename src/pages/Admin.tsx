@@ -11,9 +11,6 @@ import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, testGroupNote } from '../lib/groups';
-import { nudgeEmail } from '../lib/email';
-import { EmailButton } from '../components/EmailButton';
-import type { OverviewRow } from '../lib/types';
 
 /** Page through a table past PostgREST's default 1000-row cap. */
 async function fetchAll<T>(table: string, select = '*'): Promise<T[]> {
@@ -172,59 +169,6 @@ export function Dashboard() {
 
 // ───────────────────────── Groups ─────────────────────────
 
-/** Emails of students who have entered any availability (read-only; one row each). */
-function useFilledEmails() {
-  return useQuery({
-    queryKey: ['filledEmails'],
-    queryFn: async () => {
-      const out = new Set<string>();
-      for (let from = 0; ; from += 1000) {
-        const rows = must(
-          await supabase
-            .from('profiles')
-            .select('email, availability!inner(user_id)')
-            .eq('role', 'student')
-            .limit(1, { referencedTable: 'availability' })
-            .order('email')
-            .range(from, from + 999),
-        ) as { email: string }[];
-        for (const r of rows) out.add(r.email);
-        if (rows.length < 1000) return out;
-      }
-    },
-  });
-}
-
-/** Head-TA nudge to every student, in every real group without a meeting yet, who hasn't entered availability. */
-function NudgeAll({ rows }: { rows: OverviewRow[] }) {
-  const filledQ = useFilledEmails();
-  const targets = rows.filter((r) => !isTestGroup(r.name) && !r.meeting_starts && r.filled_count < r.member_count);
-  const recipients = filledQ.data
-    ? targets.flatMap((r) => r.members.filter((m) => !filledQ.data.has(m.email)).map((m) => ({ name: m.name, email: m.email })))
-    : [];
-  // Deadline in the email: the one most groups have (they can differ after a reopen).
-  const counts = new Map<string, number>();
-  for (const r of targets) if (r.window_closes_at) counts.set(r.window_closes_at, (counts.get(r.window_closes_at) ?? 0) + 1);
-  const closesAt = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  if (filledQ.error) return <ErrorMsg error={filledQ.error} />;
-  if (!filledQ.data || !closesAt) return null;
-  const groups = new Set(targets.filter((r) => r.members.some((m) => !filledQ.data.has(m.email))).map((r) => r.group_id)).size;
-  return (
-    <div className="row" style={{ marginBottom: '0.75rem', alignItems: 'center' }}>
-      <EmailButton
-        label={`Nudge all students (${recipients.length})`}
-        email={nudgeEmail(closesAt, { fromTa: false })}
-        recipients={recipients}
-      />
-      <span className="muted" style={{ fontSize: '0.85rem' }}>
-        {recipients.length
-          ? `${recipients.length} student${recipients.length === 1 ? '' : 's'} in ${groups} group${groups === 1 ? '' : 's'} haven't entered availability (groups with a meeting already set, and the test group, are left out).`
-          : 'Every student in a group without a meeting has entered availability.'}
-      </span>
-    </div>
-  );
-}
-
 export function AdminGroups() {
   const q = useOverview();
   const qc = useQueryClient();
@@ -271,7 +215,6 @@ export function AdminGroups() {
         </form>
       </div>
       <ErrorMsg error={create.error} />
-      {q.data && <NudgeAll rows={q.data} />}
       <div className="field" style={{ maxWidth: 360 }}>
         <label htmlFor="g-search">Search groups, members, UNIs, TAs</label>
         <input id="g-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />

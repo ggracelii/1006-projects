@@ -15,6 +15,7 @@ import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { useUnread } from '../lib/queries';
 import { AvailabilityPage } from './Student';
 import { isTestGroup, testGroupNote } from '../lib/groups';
+import { NudgeAll } from '../components/NudgeAll';
 
 /** TA home: one row per assigned group, sorted by next action needed. */
 export function MyGroups() {
@@ -53,7 +54,10 @@ export function MyGroups() {
       ) : rows.length === 0 ? (
         <Empty>{subject.role === 'admin' ? "You aren't the TA for any groups." : 'No groups assigned to you yet. A head TA will add them.'}</Empty>
       ) : (
-        <GroupTable rows={rows} />
+        <>
+          {!subject.readOnly && <NudgeAll rows={rows} />}
+          <GroupTable rows={rows} />
+        </>
       )}
     </>
   );
