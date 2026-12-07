@@ -74,9 +74,10 @@ function SortTh({
     <th className={num ? 'num' : undefined} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
       <button type="button" className={`sort-btn${active ? ' active' : ''}`} onClick={() => onSort(k)}>
         {label}
-        <span className="sort-arrow" aria-hidden="true">
-          {active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}
-        </span>
+        <svg className="sort-icon" width="8" height="12" viewBox="0 0 8 12" aria-hidden="true">
+          <path d="M4 0.5 7.5 5h-7z" className={active && sort.dir === 'asc' ? 'on' : undefined} />
+          <path d="M4 11.5 0.5 7h7z" className={active && sort.dir === 'desc' ? 'on' : undefined} />
+        </svg>
       </button>
     </th>
   );
