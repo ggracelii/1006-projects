@@ -8,7 +8,7 @@ import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
 import { entryProblem, exportFileName, fmtPts, scoreSheetRows, type RubricItem } from './grading';
 import { buildXlsx, crc32 } from './xlsx';
-import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
+import { confirmationEmail, emailHtml, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, plainBody, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
 import { isTestStudent } from './groups';
 import { courseworksExport, idsFromExport, toCsv } from './courseworks';
@@ -280,6 +280,19 @@ describe('template emails', () => {
     expect(c.body).toContain('Saturday, Dec 12 at 2:00–2:20 PM (ET)');
     expect(c.body).toContain('CS@CU Student Learning Center on the third floor of Schermerhorn');
   });
+  it('formats lists and bold for Gmail, and strips the marks from plain text', () => {
+    const body = 'Hi <you>,\n\nPlease:\n- Be **on time**.\n- Bring code.\n\nSteps:\n1. Demo\n2. Walkthrough\nBye';
+    expect(emailHtml(body)).toBe(
+      '<div>Hi &lt;you&gt;,</div><div><br></div><div>Please:</div><ul><li>Be <b>on time</b>.</li><li>Bring code.</li></ul>' +
+        '<div><br></div><div>Steps:</div><ol><li>Demo</li><li>Walkthrough</li></ol><div>Bye</div>',
+    );
+    expect(plainBody(body)).toContain('- Be on time.');
+    const r = reminderEmail({ starts_at: '2026-12-14T19:00:00Z', ends_at: '2026-12-14T19:20:00Z', location: '' });
+    expect(emailHtml(r.body)).toContain('<b>parts you didn’t write</b>');
+    expect(new URL(gmailComposeUrl(r, [])).searchParams.get('body')).not.toContain('**');
+    expect(new URL(gmailComposeUrl({ ...r, body: '' }, [])).searchParams.get('body')).toBeNull();
+  });
+
   it('puts students only in Bcc', () => {
     const u = new URL(
       gmailComposeUrl({ subject: 's', body: 'b' }, ['a@columbia.edu', 'b@columbia.edu', 'a@columbia.edu'], 'ta@columbia.edu'),

@@ -23,14 +23,42 @@ export function fmtLongRange(start: Date | string, end: Date | string): string {
 
 export interface Email {
   subject: string;
+  /** Plain text. `**bold**` marks bold; lines starting "- " or "1. " are lists (see emailHtml). */
   body: string;
+}
+
+/** The body as plain text, without the `**` bold marks. */
+export const plainBody = (body: string) => body.replace(/\*\*(.+?)\*\*/g, '$1');
+
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const inline = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
+/** The body as HTML for pasting into Gmail: real bullet and numbered lists, bold kept. */
+export function emailHtml(body: string): string {
+  const out: string[] = [];
+  let list: 'ul' | 'ol' | null = null;
+  for (const line of body.split('\n')) {
+    const bullet = /^- (.*)$/.exec(line);
+    const num = /^\d+\. (.*)$/.exec(line);
+    const kind = bullet ? 'ul' : num ? 'ol' : null;
+    if (list && kind !== list) {
+      out.push(`</${list}>`);
+      list = null;
+    }
+    if (kind) {
+      if (!list) out.push(`<${(list = kind)}>`);
+      out.push(`<li>${inline((bullet ?? num)![1])}</li>`);
+    } else {
+      out.push(line ? `<div>${inline(line)}</div>` : '<div><br></div>');
+    }
+  }
+  if (list) out.push(`</${list}>`);
+  return out.join('');
 }
 
 const DEFAULT_LOCATION = 'CS@CU SLC in Schermerhorn';
 const placeOf = (location: string) =>
-  location.trim() === DEFAULT_LOCATION
-    ? 'the CS@CU Student Learning Center on the third floor of Schermerhorn'
-    : location.trim();
+  location.trim() === DEFAULT_LOCATION ? 'the CS@CU Student Learning Center on the third floor of Schermerhorn' : location.trim();
 
 const scheduleLink = () => `${SITE_URL.replace(/\/$/, '')}/schedule`;
 
@@ -93,7 +121,7 @@ export function reminderEmail(meeting: { starts_at: string; ends_at: string; loc
       'Before the review, please:',
       '- Be on time.',
       '- Have your project open in Jupyter Notebook and ready to run.',
-      '- Be prepared to answer questions about any part of your group’s code, including parts you didn’t write.',
+      '- Be prepared to answer questions about any part of your group’s code, including **parts you didn’t write**.',
       '',
       'The review will go as follows:',
       '1. Demo: one member of your group downloads the submitted code from Gradescope, runs the notebook, and shows the results.',
@@ -115,7 +143,8 @@ export function reminderEmail(meeting: { starts_at: string; ends_at: string; loc
  * `account` opens it in that Google account when the TA is signed in to several.
  */
 export function gmailComposeUrl(email: Email, bcc: string[], account?: string): string {
-  const q = new URLSearchParams({ view: 'cm', fs: '1', su: email.subject, body: email.body });
+  const q = new URLSearchParams({ view: 'cm', fs: '1', su: email.subject });
+  if (email.body) q.set('body', plainBody(email.body));
   if (bcc.length) q.set('bcc', [...new Set(bcc)].join(','));
   if (account) q.set('authuser', account);
   return `https://mail.google.com/mail/?${q.toString()}`;
