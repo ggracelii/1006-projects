@@ -9,9 +9,15 @@ insert into public.rubric_items (section, title, max_points, sort, description, 
 ('code_review', '3.1 Code Walkthrough', 5, 1,
 $d$For each student, randomly choose one of the tasks that the group implemented correctly or nearly correctly, and ask them to walk you through all of the code in that cell.
 
-Variables used in the cell may have been initialized in a prior one; they don't have to explain how it was initialized (that's in a different cell), but they should know what it represents.
+In many cases, the variables they use in one cell will have been initialized in a prior one; they don't have to explain how it was initialized (since that's in a different cell), but they should know what it represents.
 
-While reviewing the code, look for Python features (list comprehensions, dictionary comprehensions, Pandas queries, using zip to iterate over two lists, e.g. for a, b in zip(lst1, lst2)) and make mental notes: you'll ask about them in 3.2.
+As you are reviewing the students' code, look for Python features like:
+• List comprehensions
+• Dictionary comprehensions
+• Pandas queries
+• Matplotlib functions
+• Using the "zip" function to iterate over two lists, e.g. for a, b in zip(lst1, lst2)
+Make mental notes of these, as you will need to ask students about them in 3.2.
 
 Do not give any feedback until all students have answered this question. Do not tell students their specific grades, but you can correct any mistakes they made if applicable.
 
@@ -27,8 +33,12 @@ Half points (e.g. 3.5 or 4.5) are fine if the response lies between two levels: 
 
 ('code_review', '3.2 Python Features', 2, 2,
 $d$Ask each student to describe one of the Python features from the list in 3.1 by indicating the part of the code with that feature:
-• If possible, a different part of the code from what they explained in their walkthrough
+• If possible, it should be a different part of the code from what they explained in their walkthrough
 • Each student should be asked about a different feature
+
+If you cannot find different Python features to ask the students about, ask them to do another walkthrough for a different task instead, and grade it out of 2 points instead of 5.
+
+If they don't even have enough code written to do that, leave this question ungraded and notify the instructor after the meeting.
 
 Half points (e.g. 0.5 or 1.5) are fine if the response is between two levels: use the point adjustment.$d$,
 '[
@@ -38,13 +48,23 @@ Half points (e.g. 0.5 or 1.5) are fine if the response is between two levels: us
 ]'::jsonb),
 
 ('code_review', '3.3 Modifying Code', 3, 3,
-$d$Ask each student one of the following questions. Try to select questions about code the student did not walk through in 3.1.
+$d$Ask each student one of the questions below. Choose a different option for each student. Try to select questions about code that the student did not walk through in 3.1, and try to ask each student to change code for a different task.
 
-Student #1: Modify the code for one of these tasks so that it shows the results (printed and in the chart) for all boroughs except Manhattan: Task 1.1, Task 1.2, Task 2.1 or Task 3.1. They may not modify the list containing borough names, but must modify the code that calculates and/or displays the results.
+Option #1: Modify the code for one of these tasks so that it shows the results (printed and in the chart) for all boroughs except Manhattan:
+• Task 1.1
+• Task 1.2
+• Task 2.1
+• Task 3.1
+They may not modify the list containing borough names, but rather must modify the code that calculates and/or displays the results.
 
-Student #2: Modify the code for Task 1.3 so that it shows the average energy use for years between 1800 and 2026 (inclusive).
+Option #2: Modify the code for one of these tasks so that all bars in the chart are the same color except for Manhattan, which should be a different color:
+• Task 1.2
+• Task 2.1
+• Task 3.1
 
-Student #3 (group of three only): Modify the code for Task 4.1 to show the five types of buildings with highest EUI except for "Zoo".
+Option #3: Modify the code for Task 1.3 so that it shows the average energy use for years between 1800 and 2026 (inclusive).
+
+Option #4 (group of three only): Modify the code for Task 4.1 to show the five types of buildings with highest EUI except for "Zoo". The output should still show five types, but not "Zoo". The one that wasn't there before but should be shown now is "Other - Recreation".
 
 Half points (e.g. 1.5 or 2.5) are fine if the response is between two levels: use the point adjustment.$d$,
 '[

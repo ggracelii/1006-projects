@@ -95,14 +95,15 @@ export const fmtPts = (n: number) => String(Math.round(n * 100) / 100);
 
 /** Shown above the code review questions on every score sheet. */
 export const REVIEW_INSTRUCTIONS = [
-  'Each student answers three questions (3.1, 3.2, 3.3). Ask them in order, one student at a time.',
-  "Record each student's scores here, but don't tell students their scores unless they ask.",
-  'Students may not help each other answer questions.',
-  'Online reviews: the student must have their camera on and share their full desktop. If either is missing, note your concerns in the comments.',
+  'Each student will be asked three questions (3.1, 3.2, 3.3).',
+  "Record the students' scores here, but do not tell them the score unless asked.",
+  "Students are not allowed to help each other or answer each other's questions.",
+  'Online reviews: the student answering must (a) have their camera on and (b) share their entire desktop. If they are unable to, have them answer the question anyway.',
+  "If you are concerned a student may be referring to other resources while answering, do not tell them. Make a note of it in the comments (including which code you asked about) and the instructor will follow up.",
   'Half points: pick the closer level, then use the point adjustment (e.g. +0.5).',
   'No show: if a student does not attend, mark them as a no-show (their code review scores become 0).',
   "Incomplete: if the demo can't be finished in time, mark the whole review incomplete. Scores you entered are kept.",
-];
+]
 
 /** One question's grading state on the score sheet. `adjustment` is the raw text of the adjustment box. */
 export interface ScoreEntry {
