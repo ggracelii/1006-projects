@@ -66,7 +66,7 @@ function SortTh({
   k: SortKey;
   label: string;
   num?: boolean;
-  sort: { key: SortKey; dir: 'asc' | 'desc' } | null;
+  sort: Sort | null;
   onSort: (k: SortKey) => void;
 }) {
   const active = sort?.key === k;
@@ -83,14 +83,27 @@ function SortTh({
   );
 }
 
-export function GroupTable({ rows, showTa, showTotals }: { rows: OverviewRow[]; showTa?: boolean; showTotals?: boolean }) {
+type Sort = { key: SortKey; dir: 'asc' | 'desc' };
+
+export function GroupTable({
+  rows,
+  showTa,
+  showTotals,
+  defaultSort,
+}: {
+  rows: OverviewRow[];
+  showTa?: boolean;
+  showTotals?: boolean;
+  /** Starting sort. Without it the table keeps the order the page passed in (most urgent first). */
+  defaultSort?: Sort;
+}) {
   const navigate = useNavigate();
-  // No column chosen: keep the order the page passed in (most urgent first).
-  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' } | null>(null);
+  const [chosen, setChosen] = useState<Sort | null>(null);
+  const sort = chosen ?? defaultSort ?? null;
   const sorted = useMemo(() => (sort ? sortGroups(rows, sort.key, sort.dir) : rows), [rows, sort]);
   // Click: ascending, then descending, then back to the default order.
   const cycle = (key: SortKey) =>
-    setSort((s) => (s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null));
+    setChosen(sort?.key !== key ? { key, dir: 'asc' } : sort.dir === 'asc' ? { key, dir: 'desc' } : null);
   const th = (k: SortKey, label: string, num?: boolean) => <SortTh k={k} label={label} num={num} sort={sort} onSort={cycle} />;
   return (
     <div className="table-wrap">

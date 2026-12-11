@@ -54,6 +54,9 @@ export interface Meeting {
   confirmation_sent_version: number | null;
   confirmation_sent_at: string | null;
   confirmation_sent_by: string | null;
+  reminder_sent_version: number | null;
+  reminder_sent_at: string | null;
+  reminder_sent_by: string | null;
 }
 
 export interface MeetingChange {

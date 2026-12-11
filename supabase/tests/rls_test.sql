@@ -358,6 +358,15 @@ do $t$ begin
   assert (select confirmation_sent_version is distinct from version from public.meetings where group_id = test.gid(1)), 'time change clears it';
 end $t$;
 select test.fails($$select public.set_confirmation_sent(test.gid(2), true)$$, 'Only the group''s TA%');
+select public.set_reminder_sent(test.gid(1), true);
+do $t$ begin
+  assert (select reminder_sent_version = version and reminder_sent_by = auth.uid() from public.meetings where group_id = test.gid(1)), 'reminder marked sent';
+end $t$;
+select public.set_reminder_sent(test.gid(1), false);
+do $t$ begin
+  assert (select reminder_sent_version is null from public.meetings where group_id = test.gid(1)), 'reminder unticked';
+end $t$;
+select test.fails($$select public.set_reminder_sent(test.gid(2), true)$$, 'Only the group''s TA%');
 reset role;
 select test.login('st001@columbia.edu');
 set role authenticated;

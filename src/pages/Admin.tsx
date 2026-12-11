@@ -49,8 +49,12 @@ export function Dashboard() {
   // Totals leave out test groups (Group 999).
   const real = rows.filter((r) => !isTestGroup(r.name));
   const testCount = rows.length - real.length;
-  const scheduled = real.filter((r) => r.meeting_starts).length;
-  const submitted = real.filter((r) => r.sheet_status === 'submitted').length;
+  // Progress counts follow the TA filter.
+  const [now] = useState(() => Date.now());
+  const counted = real.filter((r) => !ta || r.tas.some((t) => t.email === ta));
+  const scheduled = counted.filter((r) => r.meeting_starts);
+  const done = scheduled.filter((r) => r.meeting_ends && new Date(r.meeting_ends).getTime() <= now);
+  const submitted = counted.filter((r) => r.sheet_status === 'submitted').length;
 
   const exportScores = async () => {
     setExporting(true);
@@ -125,12 +129,31 @@ export function Dashboard() {
               )}
             </div>
             <div className="stat">
-              <b>{scheduled}</b>
+              <b>
+                {scheduled.length} / {counted.length}
+              </b>
               <span>scheduled</span>
+              <span className="faint" style={{ display: 'block', fontSize: '0.75rem' }}>
+                {counted.length - scheduled.length} not scheduled{ta ? ' (this TA)' : ''}
+              </span>
             </div>
             <div className="stat">
-              <b>{submitted}</b>
-              <span>sheets submitted</span>
+              <b>
+                {done.length} / {scheduled.length}
+              </b>
+              <span>reviews done</span>
+              <span className="faint" style={{ display: 'block', fontSize: '0.75rem' }}>
+                of the scheduled ones (time has passed)
+              </span>
+            </div>
+            <div className="stat">
+              <b>
+                {submitted} / {done.length}
+              </b>
+              <span>scores submitted</span>
+              <span className="faint" style={{ display: 'block', fontSize: '0.75rem' }}>
+                of the reviews done
+              </span>
             </div>
             <div className="stat">
               <b>{real.filter((r) => r.tas.length === 0).length}</b>

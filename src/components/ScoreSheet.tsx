@@ -51,6 +51,9 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
   const [who, setWho] = useState<string>(students[0]?.email ?? '');
   const [state, setState] = useState<SaveState>('idle');
   const [err, setErr] = useState<string | null>(null);
+  /** Save status of each question / overall comment touched this visit, by key. */
+  const [status, setStatus] = useState<Map<string, ItemStatus>>(new Map());
+  const mark = (key: string, st: ItemStatus) => setStatus((prev) => new Map(prev).set(key, st));
   const sheetId = useRef<string | null>(null);
   const pending = useRef(0);
   const timers = useRef(new Map<string, { id: number; flush: () => void }>());
@@ -157,6 +160,7 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
   };
   const later = (key: string, flush: () => void) => {
     cancelTimer(key);
+    mark(key, { kind: 'typing' });
     const id = window.setTimeout(() => {
       timers.current.delete(key);
       flush();
@@ -169,10 +173,13 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     const key = scoreKey(item.id, email);
     cancelTimer(key);
     const e = localRef.current.get(key);
-    if (!e || entryProblem(e, Number(item.max_points))) return;
+    if (!e) return;
+    const problem = entryProblem(e, Number(item.max_points));
+    if (problem) return mark(key, { kind: 'error', message: problem });
+    mark(key, { kind: 'saving' });
     run(async () => {
       const sid = await ensureSheet();
-      must(
+      await tracked(key, async () => must(
         await supabase.from('scores').upsert(
           {
             sheet_id: sid,
@@ -184,8 +191,20 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
           },
           { onConflict: 'sheet_id,rubric_item_id,student_email' },
         ),
-      );
+      ));
     });
+  };
+
+  /** Runs one save and records how it went for that question's status. */
+  const tracked = async (key: string, fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+      // A newer keystroke may have started typing again meanwhile; don't claim it's saved.
+      if (!timers.current.has(key)) mark(key, { kind: 'saved', at: new Date() });
+    } catch (e) {
+      mark(key, { kind: 'error', message: e instanceof Error ? e.message : String(e) });
+      throw e;
+    }
   };
 
   const edit = (item: RubricItem, email: string | null, patch: Partial<Entry>) => {
@@ -208,9 +227,12 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     const key = `comment|${email ?? ''}`;
     cancelTimer(key);
     const body = commentsRef.current.get(email ?? '') ?? '';
+    mark(key, { kind: 'saving' });
     run(async () => {
       const sid = await ensureSheet();
-      must(await supabase.from('sheet_comments').upsert({ sheet_id: sid, student_email: email, body }, { onConflict: 'sheet_id,student_email' }));
+      await tracked(key, async () =>
+        must(await supabase.from('sheet_comments').upsert({ sheet_id: sid, student_email: email, body }, { onConflict: 'sheet_id,student_email' })),
+      );
     });
   };
 
@@ -274,6 +296,7 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
         key={key}
         item={item}
         entry={local.get(key) ?? BLANK}
+        status={status.get(key)}
         disabled={!editable || locked}
         commentDisabled={!editable}
         onPick={(p) => pick(item, email, p, true)}
@@ -295,7 +318,10 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     const k = email ?? '';
     return (
       <div className="field">
-        <label htmlFor={`oc-${k}`}>{label}</label>
+        <label htmlFor={`oc-${k}`} className="spread">
+          <span>{label}</span>
+          <StatusText status={status.get(`comment|${k}`)} />
+        </label>
         <textarea
           id={`oc-${k}`}
           value={comments.get(k) ?? ''}
@@ -310,8 +336,25 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     );
   };
 
+  const typing = [...status.values()].some((st) => st.kind === 'typing');
+  const pill =
+    state === 'error'
+      ? { cls: 'error', text: `Not saved${err ? `: ${err}` : ''}` }
+      : state === 'saving'
+        ? { cls: '', text: 'Saving…' }
+        : typing
+          ? { cls: '', text: 'Unsaved changes…' }
+          : state === 'saved'
+            ? { cls: 'ok', text: '✓ All scores saved' }
+            : null;
+
   return (
     <div className="stack">
+      {pill && (
+        <div className={`gs-pill ${pill.cls}`} role="status" aria-live="polite">
+          {pill.text}
+        </div>
+      )}
       <div className="spread">
         <div className="row">
           <StatusTag status={sheet?.status ?? 'not_started'} />
@@ -510,6 +553,7 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
 function QuestionCard({
   item,
   entry,
+  status,
   disabled,
   commentDisabled,
   onPick,
@@ -520,6 +564,7 @@ function QuestionCard({
 }: {
   item: RubricItem;
   entry: Entry;
+  status?: ItemStatus;
   /** Scores locked (no-show, submitted, read-only). */
   disabled: boolean;
   /** Comments stay open for a no-show; only read-only / submitted locks them. */
@@ -551,8 +596,11 @@ function QuestionCard({
     <section className="gs-q" tabIndex={0} aria-label={item.title} onKeyDown={onKey}>
       <div className="gs-q-head">
         <h4>{item.title}</h4>
-        <span className={score == null ? 'gs-score empty' : 'gs-score'}>
-          {score == null ? '–' : fmtPts(score)} / {fmtPts(max)}
+        <span className="row" style={{ gap: '0.75rem', flexWrap: 'nowrap' }}>
+          <StatusText status={problem ? { kind: 'error', message: 'fix the adjustment' } : status} />
+          <span className={score == null ? 'gs-score empty' : 'gs-score'}>
+            {score == null ? '–' : fmtPts(score)} / {fmtPts(max)}
+          </span>
         </span>
       </div>
       {item.description && (
@@ -626,5 +674,27 @@ function QuestionCard({
         onBlur={onLeave}
       />
     </section>
+  );
+}
+
+type ItemStatus = { kind: 'typing' } | { kind: 'saving' } | { kind: 'saved'; at: Date } | { kind: 'error'; message: string };
+
+const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+
+/** "✓ Saved 2:14:05 PM" / "Saving…" / "Not saved: …" next to a question or comment. */
+function StatusText({ status }: { status?: ItemStatus }) {
+  if (!status) return null;
+  if (status.kind === 'typing') return <span className="gs-status muted">Unsaved changes…</span>;
+  if (status.kind === 'saving') return <span className="gs-status muted">Saving…</span>;
+  if (status.kind === 'saved')
+    return (
+      <span className="gs-status ok-text" role="status">
+        ✓ Saved {clock.format(status.at)}
+      </span>
+    );
+  return (
+    <span className="gs-status error-text" role="alert">
+      Not saved: {status.message}
+    </span>
   );
 }

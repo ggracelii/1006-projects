@@ -56,7 +56,7 @@ export function MyGroups() {
       ) : (
         <>
           {!subject.readOnly && <NudgeAll rows={rows} />}
-          <GroupTable rows={rows} />
+          <GroupTable rows={rows} defaultSort={{ key: 'meeting', dir: 'asc' }} />
         </>
       )}
     </>

@@ -174,7 +174,10 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
           </div>
           {canAct && (
             <div style={{ marginTop: '0.75rem' }}>
-              <ConfirmationSent key={`${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
+              <div className="stack" style={{ gap: '0.6rem' }}>
+                <EmailSent kind="confirmation" key={`c.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
+                <EmailSent kind="reminder" key={`r.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
+              </div>
             </div>
           )}
           <ErrorMsg error={lock.error ?? del.error} />
@@ -431,21 +434,45 @@ function SetTimeForm({
   );
 }
 
+const EMAILS = {
+  confirmation: {
+    label: 'Send confirmation email',
+    tick: 'Confirmation email sent',
+    rpc: 'set_confirmation_sent',
+    build: confirmationEmail,
+    version: (m: Meeting) => m.confirmation_sent_version,
+    at: (m: Meeting) => m.confirmation_sent_at,
+    by: (m: Meeting) => m.confirmation_sent_by,
+  },
+  reminder: {
+    label: 'Send reminder email (12–24 hours before)',
+    tick: 'Reminder email sent',
+    rpc: 'set_reminder_sent',
+    build: reminderEmail,
+    version: (m: Meeting) => m.reminder_sent_version,
+    at: (m: Meeting) => m.reminder_sent_at,
+    by: (m: Meeting) => m.reminder_sent_by,
+  },
+} as const;
+
 /**
- * "Confirmation email sent" tick, shared with the group's other TAs and admins. It ticks itself when the Gmail
- * draft is opened, and only counts for the current meeting version, so changing the time or place clears it.
+ * Template email button plus its "… email sent" tick, shared with the group's other TAs and admins. The tick
+ * sets itself when the Gmail draft is opened, and only counts for the current meeting version, so changing
+ * the time or place clears it.
  */
-function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group: Group; people: GroupPerson[] }) {
+function EmailSent({ kind, meeting, group, people }: { kind: keyof typeof EMAILS; meeting: Meeting; group: Group; people: GroupPerson[] }) {
+  const cfg = EMAILS[kind];
   const qc = useQueryClient();
   const [auto, setAuto] = useState(false);
-  const sentOnServer = meeting.confirmation_sent_version === meeting.version;
+  const sentOnServer = cfg.version(meeting) === meeting.version;
   const mark = useMutation({
-    mutationFn: async (value: boolean) => must(await supabase.rpc('set_confirmation_sent', { gid: group.id, value })),
+    mutationFn: async (value: boolean) => must(await supabase.rpc(cfg.rpc, { gid: group.id, value })),
     onSettled: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
   });
   // Show the click right away; fall back to the server once it answers.
   const sent = mark.isPending ? !!mark.variables : sentOnServer;
-  const by = people.find((p) => p.profile_id && p.profile_id === meeting.confirmation_sent_by)?.display_name;
+  const by = people.find((p) => p.profile_id && p.profile_id === cfg.by(meeting))?.display_name;
+  const at = cfg.at(meeting);
   const set = (v: boolean, automatic = false) => {
     setAuto(automatic && v);
     mark.mutate(v);
@@ -454,8 +481,8 @@ function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group:
     <div className="stack" style={{ gap: '0.35rem' }}>
       <div className="row" style={{ alignItems: 'center', gap: '0.75rem' }}>
         <EmailButton
-          label="Send confirmation email"
-          email={confirmationEmail(meeting)}
+          label={cfg.label}
+          email={cfg.build(meeting)}
           recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
           onOpened={() => set(true, true)}
         />
@@ -467,12 +494,12 @@ function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group:
             onChange={(e) => set(e.target.checked)}
             style={{ width: 'auto' }}
           />
-          Confirmation email sent
+          {cfg.tick}
         </label>
-        {sent && !auto && sentOnServer && meeting.confirmation_sent_at && (
+        {sent && !auto && sentOnServer && at && (
           <span className="faint" style={{ fontSize: '0.8rem' }}>
             Marked {by ? `by ${by} ` : ''}
-            {fmtDateTime(meeting.confirmation_sent_at)}
+            {fmtDateTime(at)}
           </span>
         )}
       </div>
@@ -482,13 +509,6 @@ function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group:
         </span>
       )}
       <ErrorMsg error={mark.error} />
-      <div style={{ marginTop: '0.4rem' }}>
-        <EmailButton
-          label="Send reminder email (12–24 hours before)"
-          email={reminderEmail(meeting)}
-          recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
-        />
-      </div>
     </div>
   );
 }
