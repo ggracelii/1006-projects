@@ -308,7 +308,11 @@ th.num .sort-btn { justify-content: flex-end; }
 .gs-level.selected .gs-pts { color: var(--accent); }
 .gs-desc { font-size: 0.9rem; }
 .gs-adjust { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.9rem; }
-.gs-adjust input { width: 5rem; text-align: right; padding: 0.3rem 0.45rem; }
+.gs-adj-box { display: inline-flex; align-items: stretch; vertical-align: middle; }
+.gs-adj-box input { width: 4.5rem; text-align: right; padding: 0.3rem 0.45rem; border-top-left-radius: 0; border-bottom-left-radius: 0; font-weight: 600; }
+.gs-sign { padding: 0 0.6rem; font-weight: 700; font-size: 1rem; border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 0; }
+.gs-sign.pos { color: var(--ok); background: #e9f4eb; border-color: #a9cfb0; }
+.gs-sign.neg { color: var(--error); background: var(--error-soft); border-color: #e7b7b4; }
 .gs-q textarea { min-height: 2.4rem; font-size: 0.9rem; }
 .gs-status { font-size: 0.8rem; white-space: nowrap; font-weight: 400; }
 .gs-pill {

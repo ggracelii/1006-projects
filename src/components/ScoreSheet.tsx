@@ -179,19 +179,21 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     mark(key, { kind: 'saving' });
     run(async () => {
       const sid = await ensureSheet();
-      await tracked(key, async () => must(
-        await supabase.from('scores').upsert(
-          {
-            sheet_id: sid,
-            rubric_item_id: item.id,
-            student_email: email,
-            points: e.points,
-            adjustment: e.points == null ? 0 : adjNumber(e),
-            comment: e.comment || null,
-          },
-          { onConflict: 'sheet_id,rubric_item_id,student_email' },
+      await tracked(key, async () =>
+        must(
+          await supabase.from('scores').upsert(
+            {
+              sheet_id: sid,
+              rubric_item_id: item.id,
+              student_email: email,
+              points: e.points,
+              adjustment: e.points == null ? 0 : adjNumber(e),
+              comment: e.comment || null,
+            },
+            { onConflict: 'sheet_id,rubric_item_id,student_email' },
+          ),
         ),
-      ));
+      );
     });
   };
 
@@ -231,7 +233,11 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
     run(async () => {
       const sid = await ensureSheet();
       await tracked(key, async () =>
-        must(await supabase.from('sheet_comments').upsert({ sheet_id: sid, student_email: email, body }, { onConflict: 'sheet_id,student_email' })),
+        must(
+          await supabase
+            .from('sheet_comments')
+            .upsert({ sheet_id: sid, student_email: email, body }, { onConflict: 'sheet_id,student_email' }),
+        ),
       );
     });
   };
@@ -369,8 +375,8 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
               title="Mark the whole review incomplete?"
               body={
                 <p>
-                  Use this if the demo wasn't finished in time. Scores you've entered are kept; the sheet and the score export are
-                  flagged <strong>Incomplete</strong> for the head TAs. You can undo this.
+                  Use this if the demo wasn't finished in time. Scores you've entered are kept; the sheet and the score export are flagged{' '}
+                  <strong>Incomplete</strong> for the head TAs. You can undo this.
                 </p>
               }
               confirmLabel="Mark incomplete"
@@ -536,7 +542,11 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
               {written.map((i) => card(i, null, false))}
             </div>
           )}
-          {editable && <p className="faint" style={{ fontSize: '0.8rem', margin: 0 }}>Tip: click a question, then press 1–9 to pick a level. Saves automatically.</p>}
+          {editable && (
+            <p className="faint" style={{ fontSize: '0.8rem', margin: 0 }}>
+              Tip: click a question, then press 1–9 to pick a level. Saves automatically.
+            </p>
+          )}
         </>
       )}
 
@@ -649,20 +659,15 @@ function QuestionCard({
       <div className="gs-adjust">
         <label>
           Point adjustment{' '}
-          <input
-            type="number"
-            step="0.5"
-            inputMode="decimal"
-            placeholder="0"
-            aria-invalid={!!problem}
+          <AdjustInput
             value={entry.adjustment}
+            invalid={!!problem}
             disabled={disabled || entry.points == null}
-            onChange={(e) => onAdjust(e.target.value)}
+            onChange={onAdjust}
             onBlur={onLeave}
-            style={problem ? { borderColor: 'var(--error)' } : undefined}
           />
         </label>
-        <span className="faint">e.g. 0.5 to give half a point back</span>
+        <span className="faint">e.g. +0.5 to give half a point back. Click the sign (or type −) to take points off.</span>
         {problem && <span className="error-text">{problem}</span>}
       </div>
       <textarea
@@ -674,6 +679,67 @@ function QuestionCard({
         onBlur={onLeave}
       />
     </section>
+  );
+}
+
+/**
+ * Point adjustment: a sign button (green + by default, red − to take points off) and the amount.
+ * `value` is the signed text the score sheet stores, e.g. "0.5" or "-1".
+ */
+function AdjustInput({
+  value,
+  invalid,
+  disabled,
+  onChange,
+  onBlur,
+}: {
+  value: string;
+  invalid: boolean;
+  disabled: boolean;
+  onChange: (v: string) => void;
+  onBlur: () => void;
+}) {
+  const stored = value.trim();
+  // The sign is remembered while the box is empty, so picking − first and then typing works.
+  const [negEmpty, setNegEmpty] = useState(false);
+  const neg = stored === '' ? negEmpty : stored.startsWith('-');
+  const amount = stored.replace(/^[-+]/, '');
+  const emit = (n: boolean, amt: string) => {
+    if (amt === '') setNegEmpty(n);
+    onChange(amt === '' ? '' : (n ? '-' : '') + amt);
+  };
+  const tone = neg ? 'var(--error)' : 'var(--ok)';
+  return (
+    <span className="gs-adj-box">
+      <button
+        type="button"
+        className={`gs-sign ${neg ? 'neg' : 'pos'}`}
+        disabled={disabled}
+        onClick={() => emit(!neg, amount)}
+        onBlur={onBlur}
+        aria-label={neg ? 'Taking points off (click to add instead)' : 'Adding points (click to take off instead)'}
+        title={neg ? 'Taking points off: click to add instead' : 'Adding points: click to take off instead'}
+      >
+        {neg ? '−' : '+'}
+      </button>
+      <input
+        type="text"
+        inputMode="decimal"
+        placeholder="0"
+        aria-label="Adjustment amount"
+        aria-invalid={invalid}
+        value={amount}
+        disabled={disabled}
+        onChange={(e) => {
+          const t = e.target.value.replace(/\s/g, '').replace(/−/g, '-');
+          if (t.startsWith('-')) emit(true, t.slice(1));
+          else if (t.startsWith('+')) emit(false, t.slice(1));
+          else emit(neg, t);
+        }}
+        onBlur={onBlur}
+        style={{ color: amount ? tone : undefined, borderColor: invalid ? 'var(--error)' : amount ? tone : undefined }}
+      />
+    </span>
   );
 }
 

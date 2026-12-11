@@ -8,31 +8,16 @@ import { ErrorMsg } from './ui';
 type Row = { group_id: string; name: string };
 
 /** One bullet per group: its name linking to the Schedule tab, and the meeting time. */
-function GroupList({ items }: { items: { row: Row; when: string }[] }) {
+function GroupList({ items }: { items: { row: Row; when?: string }[] }) {
   return (
     <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.25rem', columns: '16rem', columnGap: '2rem' }}>
       {items.map(({ row, when }) => (
         <li key={row.group_id} style={{ breakInside: 'avoid' }}>
           <Link to={`/groups/${row.group_id}/schedule`}>{row.name}</Link>
-          <span style={{ opacity: 0.8 }}> · {when}</span>
+          {when && <span style={{ opacity: 0.8 }}> · {when}</span>}
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Group names as links to each group's Schedule tab, with an optional note (e.g. the meeting time). */
-function GroupLinks({ items }: { items: { row: Row; note?: string }[] }) {
-  return (
-    <>
-      {items.map(({ row, note }, i) => (
-        <span key={row.group_id}>
-          {i > 0 && ', '}
-          <Link to={`/groups/${row.group_id}/schedule`}>{row.name}</Link>
-          {note && <span style={{ opacity: 0.8 }}> ({note})</span>}
-        </span>
-      ))}
-    </>
   );
 }
 
@@ -64,7 +49,7 @@ export function ActionBanners({ rows }: { rows: Row[] }) {
           <strong>
             Schedule meetings: {unscheduled.length} group{s(unscheduled.length)} {unscheduled.length === 1 ? 'has' : 'have'} no meeting yet.
           </strong>{' '}
-          <GroupLinks items={unscheduled.map((row) => ({ row }))} />
+          <GroupList items={unscheduled.map((row) => ({ row }))} />
         </div>
       )}
       {(reminders.length > 0 || confirmations.length > 0) && (
