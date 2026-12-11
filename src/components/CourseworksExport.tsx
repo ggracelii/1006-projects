@@ -90,7 +90,7 @@ export function useCourseworksExport() {
   const button = (
     <>
       <button type="button" onClick={() => input.current?.click()} disabled={busy}>
-        {busy ? 'Building…' : 'Courseworks import (.csv)'}
+        {busy ? 'Building…' : 'Export for Courseworks (.csv)'}
       </button>
       <input
         ref={input}
