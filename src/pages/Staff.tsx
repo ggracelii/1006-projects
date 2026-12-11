@@ -154,7 +154,7 @@ function GroupOverview({ group, people }: { group: Group; people: GroupPerson[] 
           </tbody>
         </table>
       </div>
-      <dl className="kv">
+      <dl className="kv" style={{ marginTop: '0.75rem' }}>
         <dt>TA</dt>
         <dd>{tas.map((t) => t.display_name).join(', ') || 'None'}</dd>
         <dt>Availability</dt>
