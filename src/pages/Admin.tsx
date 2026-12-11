@@ -5,14 +5,14 @@ import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
 import { fetchAll, must, supabase } from '../lib/supabase';
 import { exportFileName, scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
-import { downloadXlsx } from '../lib/xlsx';
+import { buildXlsx, XLSX_TYPE } from '../lib/xlsx';
+import { saveFile } from '../lib/download';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
 import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { useCourseworksExport } from '../components/CourseworksExport';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, isTestStudent, testGroupNote } from '../lib/groups';
-
 
 // ───────────────────────── Dashboard ─────────────────────────
 
@@ -46,42 +46,44 @@ export function Dashboard() {
     setExporting(true);
     setExportErr(null);
     try {
-      const [roster, members, sheets, scores, rubric, profiles, meetings] = await Promise.all([
-        fetchAll<{ email: string; uni: string; legal_name: string; role: Role }>('roster'),
-        fetchAll<{ group_id: string; email: string }>('group_members'),
-        fetchAll<{ id: string; group_id: string; status: string; incomplete: boolean; no_shows: string[] }>('score_sheets'),
-        fetchAll<ScoreRow>('scores'),
-        fetchAll<RubricItem>('rubric_items'),
-        fetchAll<{ email: string; preferred_name: string | null }>('profiles', 'email,preferred_name'),
-        fetchAll<{ group_id: string; starts_at: string }>('meetings', 'group_id,starts_at'),
-      ]);
-      const meetingOf = new Map(meetings.map((m) => [m.group_id, m.starts_at]));
-      const groupOf = new Map(members.map((m) => [m.email, m.group_id]));
-      const ov = new Map(rows.map((r) => [r.group_id, r]));
-      const sheetOf = new Map(sheets.map((s) => [s.group_id, s]));
-      const pref = new Map(profiles.map((p) => [p.email, p.preferred_name]));
-      const students = roster
-        .filter((r) => r.role === 'student')
-        .map((r) => {
-          const gid = groupOf.get(r.email);
-          const g = gid ? ov.get(gid) : undefined;
-          const sh = gid ? sheetOf.get(gid) : undefined;
-          return {
-            uni: r.uni,
-            name: pref.get(r.email) || r.legal_name,
-            email: r.email,
-            group: g?.name ?? '',
-            ta: g?.tas.map((t) => t.name).join('; ') ?? '',
-            sheetId: sh?.id ?? null,
-            sheetStatus: sh?.status ?? 'not_started',
-            noShow: !!sh?.no_shows?.includes(r.email.toLowerCase()),
-            incomplete: !!sh?.incomplete,
-            review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
-          };
-        })
-        .filter((s) => !isTestGroup(s.group) && !isTestStudent(s.uni))
-        .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
-      downloadXlsx(exportFileName('Scores', 'xlsx'), scoreSheetRows(students, rubric, scores), 'Scores');
+      await saveFile(exportFileName('Scores', 'xlsx'), XLSX_TYPE, async () => {
+        const [roster, members, sheets, scores, rubric, profiles, meetings] = await Promise.all([
+          fetchAll<{ email: string; uni: string; legal_name: string; role: Role }>('roster'),
+          fetchAll<{ group_id: string; email: string }>('group_members'),
+          fetchAll<{ id: string; group_id: string; status: string; incomplete: boolean; no_shows: string[] }>('score_sheets'),
+          fetchAll<ScoreRow>('scores'),
+          fetchAll<RubricItem>('rubric_items'),
+          fetchAll<{ email: string; preferred_name: string | null }>('profiles', 'email,preferred_name'),
+          fetchAll<{ group_id: string; starts_at: string }>('meetings', 'group_id,starts_at'),
+        ]);
+        const meetingOf = new Map(meetings.map((m) => [m.group_id, m.starts_at]));
+        const groupOf = new Map(members.map((m) => [m.email, m.group_id]));
+        const ov = new Map(rows.map((r) => [r.group_id, r]));
+        const sheetOf = new Map(sheets.map((s) => [s.group_id, s]));
+        const pref = new Map(profiles.map((p) => [p.email, p.preferred_name]));
+        const students = roster
+          .filter((r) => r.role === 'student')
+          .map((r) => {
+            const gid = groupOf.get(r.email);
+            const g = gid ? ov.get(gid) : undefined;
+            const sh = gid ? sheetOf.get(gid) : undefined;
+            return {
+              uni: r.uni,
+              name: pref.get(r.email) || r.legal_name,
+              email: r.email,
+              group: g?.name ?? '',
+              ta: g?.tas.map((t) => t.name).join('; ') ?? '',
+              sheetId: sh?.id ?? null,
+              sheetStatus: sh?.status ?? 'not_started',
+              noShow: !!sh?.no_shows?.includes(r.email.toLowerCase()),
+              incomplete: !!sh?.incomplete,
+              review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
+            };
+          })
+          .filter((s) => !isTestGroup(s.group) && !isTestStudent(s.uni))
+          .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
+        return buildXlsx(scoreSheetRows(students, rubric, scores), 'Scores') as BlobPart;
+      });
     } catch (e) {
       setExportErr(e);
     } finally {
@@ -596,7 +598,14 @@ export function AdminWindows() {
             </div>
             <div className="field">
               <label htmlFor="w-mm">Meeting length (min)</label>
-              <input id="w-mm" type="number" min={form.slot_minutes} step={form.slot_minutes} value={form.meeting_minutes} onChange={set('meeting_minutes')} />
+              <input
+                id="w-mm"
+                type="number"
+                min={form.slot_minutes}
+                step={form.slot_minutes}
+                value={form.meeting_minutes}
+                onChange={set('meeting_minutes')}
+              />
             </div>
             <div className="field">
               <label htmlFor="w-ca">Fill-by deadline</label>
@@ -613,8 +622,7 @@ export function AdminWindows() {
               <input type="radio" checked={scope === 'all'} onChange={() => setScope('all')} /> {isAdmin ? 'All groups' : 'All my groups'}
             </label>
             <label style={{ fontWeight: 400 }}>
-              <input type="radio" checked={scope === 'some'} onChange={() => setScope('some')} />{' '}
-              Selected groups
+              <input type="radio" checked={scope === 'some'} onChange={() => setScope('some')} /> Selected groups
             </label>
             {scope === 'some' && (
               <div
@@ -648,7 +656,9 @@ export function AdminWindows() {
               </div>
             )}
           </fieldset>
-          {!valid && <p className="error-text">Check the dates and hours. Meeting length must be a multiple of {form.slot_minutes} minutes.</p>}
+          {!valid && (
+            <p className="error-text">Check the dates and hours. Meeting length must be a multiple of {form.slot_minutes} minutes.</p>
+          )}
           {valid && unchanged && count > 0 && <p className="muted">These groups already have these settings.</p>}
           <ConfirmButton
             label="Save windows"
@@ -672,7 +682,6 @@ export function AdminWindows() {
           <ErrorMsg error={save.error} />
         </div>
       )}
-
     </>
   );
 }
@@ -708,7 +717,8 @@ export function AdminImport() {
       </div>
       <p>
         Upload <code>people.csv</code> (<code>uni, email, legal_name, role</code>) and/or <code>groups.csv</code> (
-        <code>group_name, member_emails, ta_email, project_title</code>; separate member emails with semicolons). Importing again updates people by email and groups by name.
+        <code>group_name, member_emails, ta_email, project_title</code>; separate member emails with semicolons). Importing again updates
+        people by email and groups by name.
       </p>
       <div className="inline-fields" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
         <div className="card">

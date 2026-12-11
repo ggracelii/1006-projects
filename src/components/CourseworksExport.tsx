@@ -3,7 +3,7 @@ import { courseworksExport, idsFromExport, parseCsv, toCsv, type CourseworksId, 
 import { exportFileName, maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
 import { isTestGroup, isTestStudent } from '../lib/groups';
 import { fetchAll, must, supabase } from '../lib/supabase';
-import { downloadFile } from '../lib/download';
+import { saveFile } from '../lib/download';
 import { ErrorMsg } from './ui';
 
 const COLUMN = 'Final Project Code Review';
@@ -70,11 +70,15 @@ export function useCourseworksExport() {
     setErr(null);
     setResult(null);
     try {
-      const { students, totals, ids, incomplete, max } = await loadExport();
-      const r = courseworksExport(students, ids, totals, COLUMN, max);
       const name = exportFileName('Courseworks', 'csv');
-      downloadFile(name, toCsv(r.rows), 'text/csv;charset=utf-8');
-      setResult({ ...r, incomplete: incomplete.filter((u) => totals.has(u)), max, file: name });
+      let done: CourseworksResult & { incomplete: string[]; max: number; file: string } = null!;
+      const saved = await saveFile(name, 'text/csv;charset=utf-8', async () => {
+        const { students, totals, ids, incomplete, max } = await loadExport();
+        const r = courseworksExport(students, ids, totals, COLUMN, max);
+        done = { ...r, incomplete: incomplete.filter((u) => totals.has(u)), max, file: name };
+        return toCsv(r.rows);
+      });
+      if (saved) setResult(done);
     } catch (e) {
       setErr(e);
     } finally {
@@ -117,7 +121,7 @@ export function useCourseworksExport() {
       {result && (
         <>
           <p style={{ margin: 0 }}>
-            Downloaded <strong>{result.file}</strong>: {result.filled} student{result.filled === 1 ? '' : 's'} scored out of {result.max},
+            Saved <strong>{result.file}</strong>: {result.filled} student{result.filled === 1 ? '' : 's'} scored out of {result.max},
             in a new column “{COLUMN}”.
           </p>
           {result.blank.length > 0 && (
