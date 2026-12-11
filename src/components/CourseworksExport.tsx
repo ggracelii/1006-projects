@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { courseworksExport, idsFromExport, parseCsv, toCsv, type CourseworksId, type CourseworksResult } from '../lib/courseworks';
-import { maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
+import { exportFileName, maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
 import { isTestGroup, isTestStudent } from '../lib/groups';
 import { fetchAll, must, supabase } from '../lib/supabase';
 import { ErrorMsg } from './ui';
@@ -82,7 +82,7 @@ export function useCourseworksExport() {
     try {
       const { students, totals, ids, incomplete, max } = await loadExport();
       const r = courseworksExport(students, ids, totals, COLUMN, max);
-      const name = `engi1006-scores-for-courseworks-${new Date().toISOString().slice(0, 10)}.csv`;
+      const name = exportFileName('Courseworks', 'csv');
       download(name, toCsv(r.rows));
       setResult({ ...r, incomplete: incomplete.filter((u) => totals.has(u)), max, file: name });
     } catch (e) {

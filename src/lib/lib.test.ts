@@ -6,7 +6,7 @@ import { parseCsv } from './csv';
 import { previewImport } from './importRoster';
 import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
-import { entryProblem, fmtPts, scoreSheetRows, type RubricItem } from './grading';
+import { entryProblem, exportFileName, fmtPts, scoreSheetRows, type RubricItem } from './grading';
 import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
@@ -330,6 +330,17 @@ describe('group table sorting', () => {
   });
   it('sorts scores by sheet status', () => {
     expect(names(sortGroups(rows, 'scores', 'asc'))).toEqual(['002', '100', '010']);
+  });
+});
+
+describe('export file names', () => {
+  it('use the course, the assignment and the New York date', () => {
+    expect(exportFileName('Courseworks', 'csv', new Date('2026-12-12T03:30:00Z'))).toBe(
+      'ENGI1006_Final_Project_Code_Review_2026-12-11_Courseworks.csv',
+    );
+    expect(exportFileName('Scores', 'xlsx', new Date('2026-12-12T15:00:00Z'))).toBe(
+      'ENGI1006_Final_Project_Code_Review_2026-12-12_Scores.xlsx',
+    );
   });
 });
 

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
 import { fetchAll, must, supabase } from '../lib/supabase';
-import { scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
+import { exportFileName, scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
 import { downloadXlsx } from '../lib/xlsx';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
 import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
@@ -13,7 +13,6 @@ import { useCourseworksExport } from '../components/CourseworksExport';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, isTestStudent, testGroupNote } from '../lib/groups';
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 // ───────────────────────── Dashboard ─────────────────────────
 
@@ -82,7 +81,7 @@ export function Dashboard() {
         })
         .filter((s) => !isTestGroup(s.group) && !isTestStudent(s.uni))
         .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
-      downloadXlsx(`engi1006-scores-${today()}.xlsx`, scoreSheetRows(students, rubric, scores), 'Scores');
+      downloadXlsx(exportFileName('Scores', 'xlsx'), scoreSheetRows(students, rubric, scores), 'Scores');
     } catch (e) {
       setExportErr(e);
     } finally {

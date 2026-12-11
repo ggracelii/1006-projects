@@ -70,7 +70,15 @@ export function scoreSheetRows(students: (ExportStudent & { review: string })[],
     m.set(scoreKey(s.rubric_item_id, s.student_email), s);
     bySheet.set(s.sheet_id, m);
   }
-  const header = ['UNI', 'TA', 'Review date', ...sorted.map((i) => `${i.title} (/${Number(i.max_points)})`), 'Total', 'No show', 'Incomplete'];
+  const header = [
+    'UNI',
+    'TA',
+    'Review date',
+    ...sorted.map((i) => `${i.title} (/${Number(i.max_points)})`),
+    'Total',
+    'No show',
+    'Incomplete',
+  ];
   const rows = students.map((st) => {
     const m = (st.sheetId && bySheet.get(st.sheetId)) || new Map<string, ScoreRow>();
     const points = sorted.map((i) => {
@@ -110,6 +118,15 @@ export function entryProblem(e: ScoreEntry, max: number): string | null {
   const adj = adjNumber(e);
   if (!Number.isFinite(adj)) return 'Adjustment must be a number';
   if (adj !== 0 && e.points == null) return 'Pick a level before adjusting';
-  if (e.points != null && (e.points + adj < 0 || e.points + adj > max)) return `With the adjustment the score must stay between 0 and ${max}`;
+  if (e.points != null && (e.points + adj < 0 || e.points + adj > max))
+    return `With the adjustment the score must stay between 0 and ${max}`;
   return null;
+}
+
+/** "ENGI1006_Final_Project_Code_Review_2026-12-11_Courseworks.csv" (date in New York time). */
+export function exportFileName(kind: string, ext: string, now = new Date()) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
+    now,
+  );
+  return `ENGI1006_Final_Project_Code_Review_${day}_${kind}.${ext}`;
 }
