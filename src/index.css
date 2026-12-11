@@ -272,3 +272,41 @@ th .sort-icon path { fill: currentColor; opacity: 0.25; }
 th .sort-btn:hover .sort-icon path { opacity: 0.45; }
 th .sort-icon path.on, th .sort-btn:hover .sort-icon path.on { opacity: 1; }
 th.num .sort-btn { justify-content: flex-end; }
+
+/* ── Gradescope-style score sheet ── */
+.gs-tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+.gs-tabs button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; text-align: left;
+  border: 1px solid var(--border); background: var(--surface); padding: 0.4rem 0.75rem; min-width: 9rem;
+}
+.gs-tabs button.active { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.gs-tab-score { font-size: 0.8rem; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.gs-q {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.9rem 1rem;
+  display: flex; flex-direction: column; gap: 0.6rem; outline: none;
+}
+.gs-q:focus-within, .gs-q:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.gs-q-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.gs-q-head h4 { margin: 0; font-size: 1rem; }
+.gs-score { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gs-score.empty { color: var(--faint); }
+.gs-instr summary { cursor: pointer; color: var(--accent); font-size: 0.85rem; }
+.gs-instr > div, .gs-instr ul { font-size: 0.85rem; color: var(--muted); margin: 0.4rem 0 0; }
+.gs-levels { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.gs-level {
+  display: grid; grid-template-columns: 1.4rem 2.6rem 1fr; align-items: start; gap: 0.5rem; text-align: left;
+  border: 0; border-radius: 0; border-bottom: 1px solid var(--border); background: var(--surface);
+  padding: 0.5rem 0.7rem; font-weight: 400; line-height: 1.35;
+}
+.gs-level:last-child { border-bottom: 0; }
+.gs-level:hover:not(:disabled) { background: var(--hover); }
+.gs-level.selected { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
+.gs-level:disabled { cursor: default; color: var(--muted); }
+.gs-level.selected:disabled { color: var(--text); }
+.gs-key { font-size: 0.75rem; color: var(--faint); font-family: var(--mono); padding-top: 0.1rem; }
+.gs-pts { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gs-level.selected .gs-pts { color: var(--accent); }
+.gs-desc { font-size: 0.9rem; }
+.gs-adjust { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.9rem; }
+.gs-adjust input { width: 5rem; text-align: right; padding: 0.3rem 0.45rem; }
+.gs-q textarea { min-height: 2.4rem; font-size: 0.9rem; }

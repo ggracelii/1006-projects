@@ -10,7 +10,7 @@ import { must, supabase } from '../lib/supabase';
 import { fmtDateTime, fmtRange, fromNyInput, toNyInput } from '../lib/time';
 import type { Group, GroupPerson, Meeting } from '../lib/types';
 import type { Subject } from '../lib/auth';
-import { confirmationEmail, nudgeEmail } from '../lib/email';
+import { confirmationEmail, nudgeEmail, reminderEmail } from '../lib/email';
 import { EmailButton } from './EmailButton';
 
 /** Staff view of a group's scheduling: heatmap, best options, set/change/lock the meeting. */
@@ -482,6 +482,13 @@ function ConfirmationSent({ meeting, group, people }: { meeting: Meeting; group:
         </span>
       )}
       <ErrorMsg error={mark.error} />
+      <div style={{ marginTop: '0.4rem' }}>
+        <EmailButton
+          label="Send reminder email (12–24 hours before)"
+          email={reminderEmail(meeting)}
+          recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
+        />
+      </div>
     </div>
   );
 }

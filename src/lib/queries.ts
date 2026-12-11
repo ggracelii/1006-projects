@@ -129,6 +129,8 @@ export function useScoreSheet(groupId: string | undefined) {
         id: string;
         status: 'draft' | 'submitted';
         submitted_at: string | null;
+        incomplete: boolean;
+        no_shows: string[];
       } | null;
       if (!sheet) return { sheet: null, scores: [] as ScoreRow[], comments: [] as { student_email: string | null; body: string }[] };
       const scores = must(await supabase.from('scores').select('*').eq('sheet_id', sheet.id)) as ScoreRow[];

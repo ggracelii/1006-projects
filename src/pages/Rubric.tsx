@@ -90,10 +90,11 @@ export function RubricPage() {
                           <td>
                             <strong>{i.title}</strong>
                             {i.description && (
-                              <div className="muted" style={{ fontSize: '0.85rem' }}>
+                              <div className="muted" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
                                 {i.description}
                               </div>
                             )}
+                            <Levels item={i} />
                           </td>
                           <td className="num">{i.max_points}</td>
                         </tr>
@@ -135,14 +136,15 @@ function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
       </td>
       <td style={{ paddingTop: 6, paddingBottom: 6 }}>
         <input type="text" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <input
-          type="text"
+        <textarea
           aria-label="Description"
           placeholder="Description"
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
+          rows={desc.includes('\n') ? 6 : 2}
           style={{ marginTop: 4, fontSize: '0.85rem' }}
         />
+        <Levels item={item} />
         <ErrorMsg error={save.error} />
       </td>
       <td className="num" style={{ verticalAlign: 'top', paddingTop: 6 }}>
@@ -224,5 +226,19 @@ function AddItem({ section, nextSort, onSaved }: { section: RubricItem['section'
         <ErrorMsg error={add.error} />
       </div>
     </form>
+  );
+}
+
+/** The scoring levels TAs click on the score sheet (set in supabase/rubric.sql). */
+function Levels({ item }: { item: RubricItem }) {
+  if (!item.levels?.length) return null;
+  return (
+    <ul style={{ fontSize: '0.85rem', margin: '0.4rem 0 0', paddingLeft: '1.1rem' }}>
+      {item.levels.map((l, i) => (
+        <li key={i}>
+          <strong>{l.points}</strong> {l.description}
+        </li>
+      ))}
+    </ul>
   );
 }

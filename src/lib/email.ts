@@ -82,6 +82,27 @@ export function confirmationEmail(meeting: { starts_at: string; ends_at: string;
 }
 
 /**
+ * Reminder the TA sends 12–24 hours before the review.
+ * PROVISIONAL wording until Grace's draft arrives.
+ */
+export function reminderEmail(meeting: { starts_at: string; ends_at: string; location: string }): Email {
+  return {
+    subject: 'Reminder: ENGI1006 Code Review',
+    body: [
+      'Hi there,',
+      '',
+      `This is a reminder that your ENGI1006 Final Project code review is ${fmtLongRange(meeting.starts_at, meeting.ends_at)} (ET) in ${placeOf(meeting.location)}.`,
+      '',
+      'Please arrive on time with your laptop charged and your project open and ready to run. Everyone in the group needs to attend; each of you will answer questions about the code on your own.',
+      '',
+      'If something has come up and you can’t make it, please email me as soon as possible.',
+      '',
+      'Best,',
+    ].join('\n'),
+  };
+}
+
+/**
  * Gmail compose link. Students go in Bcc only, never To or Cc.
  * `account` opens it in that Google account when the TA is signed in to several.
  */

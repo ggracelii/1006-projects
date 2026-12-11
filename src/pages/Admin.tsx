@@ -59,7 +59,7 @@ export function Dashboard() {
       const [roster, members, sheets, scores, rubric, profiles, meetings] = await Promise.all([
         fetchAll<{ email: string; uni: string; legal_name: string; role: Role }>('roster'),
         fetchAll<{ group_id: string; email: string }>('group_members'),
-        fetchAll<{ id: string; group_id: string; status: string }>('score_sheets'),
+        fetchAll<{ id: string; group_id: string; status: string; incomplete: boolean; no_shows: string[] }>('score_sheets'),
         fetchAll<ScoreRow>('scores'),
         fetchAll<RubricItem>('rubric_items'),
         fetchAll<{ email: string; preferred_name: string | null }>('profiles', 'email,preferred_name'),
@@ -84,6 +84,8 @@ export function Dashboard() {
             ta: g?.tas.map((t) => t.name).join('; ') ?? '',
             sheetId: sh?.id ?? null,
             sheetStatus: sh?.status ?? 'not_started',
+            noShow: !!sh?.no_shows?.includes(r.email.toLowerCase()),
+            incomplete: !!sh?.incomplete,
             review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
           };
         })

@@ -366,6 +366,50 @@ reset role;
 rollback;
 \echo ok  confirmation sent
 
+-- ── Gradescope-style scoring: adjustment, no-show, incomplete (Group 016: ta01; st046–st048) ──
+begin;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+insert into public.score_sheets (group_id) values (test.gid(16));
+-- 'Explains own code' (max 10): 9 + 0.5 is fine, 9 + 1.5 is over, an adjustment needs a score first
+insert into public.scores (sheet_id, rubric_item_id, student_email, points, adjustment)
+select s.id, r.id, 'st046@columbia.edu', 9, 0.5 from public.score_sheets s, public.rubric_items r
+where s.group_id = test.gid(16) and r.title = 'Explains own code';
+select test.fails($$update public.scores set adjustment = 1.5 where student_email = 'st046@columbia.edu'$$, 'With the adjustment%');
+select test.fails($$insert into public.scores (sheet_id, rubric_item_id, student_email, points, adjustment) select s.id, r.id, 'st047@columbia.edu', null, 0.5 from public.score_sheets s, public.rubric_items r where s.group_id = test.gid(16) and r.title = 'Answers questions'$$, 'Pick a score%');
+do $t$ begin
+  assert (select review_total from public.staff_group_overview() where name = 'Group 016') = 9.5, 'overview counts the adjustment';
+end $t$;
+-- No-show: every code-review item becomes 0 and stays 0
+select public.set_no_show(test.gid(16), 'st046@columbia.edu', true);
+do $t$ begin
+  assert (select count(*) from public.scores sc join public.rubric_items r on r.id = sc.rubric_item_id
+          where sc.student_email = 'st046@columbia.edu' and r.section = 'code_review' and sc.points = 0 and sc.adjustment = 0) = 2,
+    'no-show zeroes every code-review item';
+end $t$;
+select test.fails($$update public.scores set points = 5 where student_email = 'st046@columbia.edu'$$, '%no-show%');
+select test.fails($$select public.set_no_show(test.gid(16), 'st001@columbia.edu', true)$$, 'No-shows must be students in this group');
+select public.set_no_show(test.gid(16), 'st046@columbia.edu', false);
+do $t$ begin
+  assert (select count(*) from public.scores where student_email = 'st046@columbia.edu' and points is not null) = 0, 'unmarking clears the 0s';
+end $t$;
+-- Incomplete keeps scores and can still be submitted
+select public.set_sheet_incomplete(test.gid(16), true);
+select public.submit_score_sheet(test.gid(16));
+do $t$ begin
+  assert (select incomplete and status = 'submitted' from public.score_sheets where group_id = test.gid(16)), 'incomplete sheet submits';
+end $t$;
+select test.fails($$select public.set_sheet_incomplete(test.gid(16), false)$$, '%submitted%');
+select test.fails($$select public.set_no_show(test.gid(2), 'st004@columbia.edu', true)$$, 'Not allowed');
+reset role;
+select test.login('st046@columbia.edu');
+set role authenticated;
+select test.fails($$select public.set_no_show(test.gid(16), 'st046@columbia.edu', true)$$, 'Not allowed');
+select test.fails($$select public.set_sheet_incomplete(test.gid(16), true)$$, 'Not allowed');
+reset role;
+rollback;
+\echo ok  gradescope scoring
+
 -- ── TA closes and reopens one group's availability ──
 begin;
 select test.login('ta01@columbia.edu');

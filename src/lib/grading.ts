@@ -1,5 +1,10 @@
 // Score sheet totals and the score spreadsheet rows.
 
+export interface RubricLevel {
+  points: number;
+  description: string;
+}
+
 export interface RubricItem {
   id: string;
   section: 'written_code' | 'code_review';
@@ -7,6 +12,8 @@ export interface RubricItem {
   description: string | null;
   max_points: number;
   sort: number;
+  /** Gradescope-style levels, highest first. Empty: the TA types the points. */
+  levels?: RubricLevel[];
 }
 
 export interface ScoreRow {
@@ -14,8 +21,13 @@ export interface ScoreRow {
   rubric_item_id: string;
   student_email: string | null;
   points: number | null;
+  /** Point adjustment on top of the chosen level (e.g. +0.5); points + adjustment stays within 0..max. */
+  adjustment?: number;
   comment: string | null;
 }
+
+/** The score that counts: chosen points plus adjustment, or null when nothing is chosen. */
+export const effective = (s: ScoreRow | undefined) => (s?.points == null ? null : Number(s.points) + Number(s.adjustment ?? 0));
 
 export const scoreKey = (itemId: string, email: string | null) => `${itemId}|${email ?? ''}`;
 
@@ -24,11 +36,11 @@ export function sortRubric(items: RubricItem[]) {
 }
 
 export function writtenTotal(items: RubricItem[], scores: Map<string, ScoreRow>) {
-  return items.filter((i) => i.section === 'written_code').reduce((t, i) => t + Number(scores.get(scoreKey(i.id, null))?.points ?? 0), 0);
+  return items.filter((i) => i.section === 'written_code').reduce((t, i) => t + (effective(scores.get(scoreKey(i.id, null))) ?? 0), 0);
 }
 
 export function reviewTotal(items: RubricItem[], scores: Map<string, ScoreRow>, email: string) {
-  return items.filter((i) => i.section === 'code_review').reduce((t, i) => t + Number(scores.get(scoreKey(i.id, email))?.points ?? 0), 0);
+  return items.filter((i) => i.section === 'code_review').reduce((t, i) => t + (effective(scores.get(scoreKey(i.id, email))) ?? 0), 0);
 }
 
 export const maxFor = (items: RubricItem[], section: RubricItem['section']) =>
@@ -42,9 +54,14 @@ export interface ExportStudent {
   ta: string;
   sheetId: string | null;
   sheetStatus: string;
+  noShow?: boolean;
+  incomplete?: boolean;
 }
 
-/** Spreadsheet export: UNI, TA, review date, one column per rubric item (follows the rubric), total. */
+/**
+ * Spreadsheet export: UNI, TA, review date, one column per rubric item (follows the rubric; adjusted score),
+ * total, then No show / Incomplete flags.
+ */
 export function scoreSheetRows(students: (ExportStudent & { review: string })[], items: RubricItem[], scores: ScoreRow[]) {
   const sorted = sortRubric(items);
   const bySheet = new Map<string, Map<string, ScoreRow>>();
@@ -53,15 +70,46 @@ export function scoreSheetRows(students: (ExportStudent & { review: string })[],
     m.set(scoreKey(s.rubric_item_id, s.student_email), s);
     bySheet.set(s.sheet_id, m);
   }
-  const header = ['UNI', 'TA', 'Review date', ...sorted.map((i) => `${i.title} (/${Number(i.max_points)})`), 'Total'];
+  const header = ['UNI', 'TA', 'Review date', ...sorted.map((i) => `${i.title} (/${Number(i.max_points)})`), 'Total', 'No show', 'Incomplete'];
   const rows = students.map((st) => {
     const m = (st.sheetId && bySheet.get(st.sheetId)) || new Map<string, ScoreRow>();
     const points = sorted.map((i) => {
-      const p = m.get(scoreKey(i.id, i.section === 'written_code' ? null : st.email))?.points;
-      return p === null || p === undefined ? null : Number(p);
+      return effective(m.get(scoreKey(i.id, i.section === 'written_code' ? null : st.email)));
     });
     const total = points.some((p) => p !== null) ? writtenTotal(sorted, m) + reviewTotal(sorted, m, st.email) : null;
-    return [st.uni, st.ta, st.review, ...points, total];
+    return [st.uni, st.ta, st.review, ...points, total, st.noShow ? 'Yes' : '', st.incomplete ? 'Yes' : ''];
   });
   return [header, ...rows];
+}
+
+/** Points for display: 4.5, 10, never 0.30000000000000004. */
+export const fmtPts = (n: number) => String(Math.round(n * 100) / 100);
+
+/** Shown above the code review questions on every score sheet. */
+export const REVIEW_INSTRUCTIONS = [
+  'Each student answers three questions (3.1, 3.2, 3.3). Ask them in order, one student at a time.',
+  "Record each student's scores here, but don't tell students their scores unless they ask.",
+  'Students may not help each other answer questions.',
+  'Online reviews: the student must have their camera on and share their full desktop. If either is missing, note your concerns in the comments.',
+  'Half points: pick the closer level, then use the point adjustment (e.g. +0.5).',
+  'No show: if a student does not attend, mark them as a no-show (their code review scores become 0).',
+  "Incomplete: if the demo can't be finished in time, mark the whole review incomplete. Scores you entered are kept.",
+];
+
+/** One question's grading state on the score sheet. `adjustment` is the raw text of the adjustment box. */
+export interface ScoreEntry {
+  points: number | null;
+  adjustment: string;
+  comment: string;
+}
+
+export const adjNumber = (e: ScoreEntry) => (e.adjustment.trim() === '' ? 0 : Number(e.adjustment));
+
+/** Why an entry can't be saved yet, or null when it's fine (mirrors the database check). */
+export function entryProblem(e: ScoreEntry, max: number): string | null {
+  const adj = adjNumber(e);
+  if (!Number.isFinite(adj)) return 'Adjustment must be a number';
+  if (adj !== 0 && e.points == null) return 'Pick a level before adjusting';
+  if (e.points != null && (e.points + adj < 0 || e.points + adj > max)) return `With the adjustment the score must stay between 0 and ${max}`;
+  return null;
 }

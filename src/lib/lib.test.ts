@@ -6,9 +6,9 @@ import { parseCsv } from './csv';
 import { previewImport } from './importRoster';
 import { parseNotebook } from './notebook';
 import { highlightPython } from './highlight';
-import { scoreSheetRows, type RubricItem } from './grading';
+import { entryProblem, fmtPts, scoreSheetRows, type RubricItem } from './grading';
 import { buildXlsx, crc32 } from './xlsx';
-import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail } from './email';
+import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
 import type { OverviewRow } from './types';
 
@@ -203,7 +203,7 @@ describe('notebook', () => {
 });
 
 describe('score spreadsheet', () => {
-  it('has UNI, TA, review date, each item and total', () => {
+  it('has UNI, TA, review date, each adjusted item, total, no-show and incomplete', () => {
     const items: RubricItem[] = [
       { id: 'w1', section: 'written_code', title: 'Correctness', description: null, max_points: 10, sort: 1 },
       { id: 'r1', section: 'code_review', title: 'Explains', description: null, max_points: 5, sort: 1 },
@@ -211,18 +211,40 @@ describe('score spreadsheet', () => {
     const base = { name: '', group: 'G1', ta: 'Tom', sheetStatus: 'submitted', review: 'Mon Dec 14, 3:00 PM' };
     const rows = scoreSheetRows(
       [
-        { ...base, uni: 'a1', email: 'a@columbia.edu', sheetId: 's1' },
+        { ...base, uni: 'a1', email: 'a@columbia.edu', sheetId: 's1', incomplete: true },
+        { ...base, uni: 'b1', email: 'b@columbia.edu', sheetId: 's1', incomplete: true, noShow: true },
         { ...base, uni: 'c1', email: 'c@columbia.edu', sheetId: null, review: '' },
       ],
       items,
       [
         { sheet_id: 's1', rubric_item_id: 'w1', student_email: null, points: 8, comment: null },
-        { sheet_id: 's1', rubric_item_id: 'r1', student_email: 'a@columbia.edu', points: 4, comment: null },
+        { sheet_id: 's1', rubric_item_id: 'r1', student_email: 'a@columbia.edu', points: 4, adjustment: 0.5, comment: null },
+        { sheet_id: 's1', rubric_item_id: 'r1', student_email: 'b@columbia.edu', points: 0, comment: null },
       ],
     );
-    expect(rows[0]).toEqual(['UNI', 'TA', 'Review date', 'Correctness (/10)', 'Explains (/5)', 'Total']);
-    expect(rows[1]).toEqual(['a1', 'Tom', 'Mon Dec 14, 3:00 PM', 8, 4, 12]);
-    expect(rows[2]).toEqual(['c1', 'Tom', '', null, null, null]);
+    expect(rows[0]).toEqual(['UNI', 'TA', 'Review date', 'Correctness (/10)', 'Explains (/5)', 'Total', 'No show', 'Incomplete']);
+    expect(rows[1]).toEqual(['a1', 'Tom', 'Mon Dec 14, 3:00 PM', 8, 4.5, 12.5, '', 'Yes']);
+    expect(rows[2]).toEqual(['b1', 'Tom', 'Mon Dec 14, 3:00 PM', 8, 0, 8, 'Yes', 'Yes']);
+    expect(rows[3]).toEqual(['c1', 'Tom', '', null, null, null, '', '']);
+  });
+
+  it('checks point adjustments like the database does', () => {
+    const e = (points: number | null, adjustment: string) => ({ points, adjustment, comment: '' });
+    expect(entryProblem(e(4, '0.5'), 5)).toBeNull();
+    expect(entryProblem(e(5, '-0.5'), 5)).toBeNull();
+    expect(entryProblem(e(5, '0.5'), 5)).toMatch(/between 0 and 5/);
+    expect(entryProblem(e(0, '-0.5'), 5)).toMatch(/between 0 and 5/);
+    expect(entryProblem(e(null, '0.5'), 5)).toMatch(/Pick a level/);
+    expect(entryProblem(e(null, ''), 5)).toBeNull();
+    expect(entryProblem(e(3, 'abc'), 5)).toMatch(/number/);
+    expect(fmtPts(0.1 + 0.2)).toBe('0.3');
+    expect(fmtPts(4.5)).toBe('4.5');
+  });
+
+  it('reminder email names the time and expands the default place', () => {
+    const r = reminderEmail({ starts_at: '2026-12-14T19:00:00Z', ends_at: '2026-12-14T19:20:00Z', location: 'CS@CU SLC in Schermerhorn' });
+    expect(r.body).toContain('Monday, Dec 14 at 2:00–2:20 PM (ET)');
+    expect(r.body).toContain('third floor of Schermerhorn');
   });
 
   it('writes a zip with the sheet', () => {
