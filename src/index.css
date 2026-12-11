@@ -330,9 +330,12 @@ th.num .sort-btn { justify-content: flex-end; }
 .rubric-notes li + li { margin-top: 0.35rem; }
 .rubric-table td, .rubric-table th { height: auto; padding: 0.85rem 1rem; vertical-align: top; }
 .rubric-table th { padding-top: 0.6rem; padding-bottom: 0.6rem; }
-.rubric-table td + td, .rubric-table th + th { border-left: 1px solid var(--border); }
+.rubric-table td + td, .rubric-table th + th, .rubric-table th + td, .rubric-table td + th { border-left: 1px solid var(--border); }
+.rubric-table th[scope="row"] { width: 15rem; text-align: left; font-weight: 600; }
 .rubric-table tbody tr:hover td { background: none; }
-.rubric-desc { font-size: 0.875rem; white-space: pre-wrap; line-height: 1.55; margin-top: 0.5rem; }
+.rubric-desc { font-size: 0.875rem; white-space: pre-wrap; line-height: 1.55; }
+.rubric-max-label { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.85rem; }
+.rubric-max-label input { width: 5rem; }
 .rubric-levels { margin-top: 0.85rem; border: 1px solid var(--border); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 0.85rem; }
 .rubric-levels th, .rubric-levels td { height: auto; padding: 0.55rem 0.75rem; vertical-align: top; line-height: 1.45; }
 .rubric-levels td + td, .rubric-levels th + th { border-left: 1px solid var(--border); }

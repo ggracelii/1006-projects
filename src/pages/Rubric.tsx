@@ -91,9 +91,8 @@ export function RubricPage() {
                 <table className="rubric-table">
                   <thead>
                     <tr>
-                      <th style={{ width: '3rem' }}>Order</th>
                       <th>Item</th>
-                      <th className="num">Max points</th>
+                      <th>Description / instructions</th>
                       {isAdmin && <th />}
                     </tr>
                   </thead>
@@ -103,13 +102,11 @@ export function RubricPage() {
                         <EditRow key={i.id} item={i} onSaved={refresh} />
                       ) : (
                         <tr key={i.id}>
-                          <td>{i.sort}</td>
+                          <th scope="row">{i.title}</th>
                           <td>
-                            <strong>{i.title}</strong>
                             {i.description && <div className="muted rubric-desc">{i.description}</div>}
                             <Levels item={i} />
                           </td>
-                          <td className="num">{i.max_points}</td>
                         </tr>
                       ),
                     )}
@@ -129,47 +126,43 @@ function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
   const [title, setTitle] = useState(item.title);
   const [desc, setDesc] = useState(item.description ?? '');
   const [max, setMax] = useState(String(item.max_points));
-  const [sort, setSort] = useState(String(item.sort));
   const save = useMutation({
     mutationFn: async () =>
       must(
         await supabase
           .from('rubric_items')
-          .update({ title: title.trim(), description: desc.trim() || null, max_points: Number(max), sort: Number(sort) })
+          .update({ title: title.trim(), description: desc.trim() || null, max_points: Number(max) })
           .eq('id', item.id),
       ),
     onSuccess: onSaved,
   });
-  const dirty =
-    title !== item.title || desc !== (item.description ?? '') || Number(max) !== Number(item.max_points) || Number(sort) !== item.sort;
+  const dirty = title !== item.title || desc !== (item.description ?? '') || Number(max) !== Number(item.max_points);
   return (
     <tr>
       <td style={{ verticalAlign: 'top', paddingTop: 6 }}>
-        <input type="number" aria-label="Order" value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: '3.5rem' }} />
+        <input type="text" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
       </td>
       <td style={{ paddingTop: 6, paddingBottom: 6 }}>
-        <input type="text" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
         <textarea
-          aria-label="Description"
-          placeholder="Description"
+          aria-label="Description / instructions"
+          placeholder="Description / instructions"
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
           rows={desc.includes('\n') ? 6 : 2}
           style={{ marginTop: 4, fontSize: '0.85rem' }}
         />
         <Levels item={item} />
+        <label className="rubric-max-label">
+          Max points{' '}
+          <input
+            type="number"
+            min={0.5}
+            step={0.5}
+            value={max}
+            onChange={(e) => setMax(e.target.value)}
+          />
+        </label>
         <ErrorMsg error={save.error} />
-      </td>
-      <td className="num" style={{ verticalAlign: 'top', paddingTop: 6 }}>
-        <input
-          type="number"
-          aria-label="Max points"
-          min={0.5}
-          step={0.5}
-          value={max}
-          onChange={(e) => setMax(e.target.value)}
-          style={{ width: '5rem', textAlign: 'right' }}
-        />
       </td>
       <td style={{ verticalAlign: 'top', paddingTop: 6, whiteSpace: 'nowrap' }}>
         <button type="button" onClick={() => save.mutate()} disabled={!dirty || !title.trim() || !(Number(max) > 0) || save.isPending}>
@@ -197,12 +190,14 @@ function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
 
 function AddItem({ section, nextSort, onSaved }: { section: RubricItem['section']; nextSort: number; onSaved: () => void }) {
   const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
   const [max, setMax] = useState('');
   const add = useMutation({
     mutationFn: async () =>
-      must(await supabase.from('rubric_items').insert({ section, title: title.trim(), max_points: Number(max), sort: nextSort })),
+      must(await supabase.from('rubric_items').insert({ section, title: title.trim(), description: desc.trim() || null, max_points: Number(max), sort: nextSort })),
     onSuccess: () => {
       setTitle('');
+      setDesc('');
       setMax('');
       onSaved();
     },
@@ -217,8 +212,12 @@ function AddItem({ section, nextSort, onSaved }: { section: RubricItem['section'
       }}
     >
       <div style={{ flex: 1, minWidth: 200 }}>
-        <label htmlFor={`add-${section}`}>New item</label>
+        <label htmlFor={`add-${section}`}>New item title</label>
         <input id={`add-${section}`} type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div style={{ flex: 2, minWidth: 240 }}>
+        <label htmlFor={`adddesc-${section}`}>Description / instructions</label>
+        <textarea id={`adddesc-${section}`} value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} />
       </div>
       <div>
         <label htmlFor={`addmax-${section}`}>Max points</label>
