@@ -244,10 +244,14 @@ do $t$ begin
   assert (select count(*) from public.staff_group_overview()) = 100, 'admin overview: all';
   assert (select count(*) from public.audit_log where entity = 'meetings') >= 2, 'meeting changes audited';
 end $t$;
-select test.fails($$insert into public.rubric_items (section, title, max_points) values ('written_code', 'x', 1)$$, 'The rubric is locked%');
-update public.settings set rubric_unlocked = true;
 insert into public.rubric_items (section, title, max_points, sort) values ('written_code', 'Tests', 5, 3);
-update public.settings set rubric_unlocked = false;
+do $t$ declare rid uuid; begin
+  select id into rid from public.rubric_items where title = 'Correctness';
+  update public.rubric_items set title = 'Correctness (edited)' where id = rid;
+  assert exists (select 1 from public.scores where rubric_item_id = rid), 'scores stay associated with edited item';
+end $t$;
+select test.fails($$update public.rubric_items set max_points = 1 where title = 'Correctness (edited)'$$, 'Max points cannot be below%');
+select test.fails($$delete from public.rubric_items where title = 'Correctness (edited)'$$, 'Cannot delete a rubric item with scores%');
 select public.reopen_score_sheet(test.gid(1));
 update public.scores set points = 7 where student_email is null;
 select public.submit_score_sheet(test.gid(1));

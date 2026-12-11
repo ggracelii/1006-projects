@@ -120,7 +120,7 @@ Do all of this while signed in as the **course Google account**, not a personal 
    - Set the review dates (Dec 12–23), daily hours and meeting length (20 minutes, on a 20-minute grid).
    - Set the location (default "CS@CU SLC in Schermerhorn") and the availability deadline.
    - Apply to all groups.
-10. **Rubric.** The real code review rubric (3.1–3.3, with scoring levels) is in `supabase/rubric.sql`; run it once in the SQL editor while no scores exist. Edit it under Rubric before grading starts. It locks itself once any score exists. An admin can unlock it, and that is logged.
+10. **Rubric.** The real code review rubric (3.1–3.3, with scoring levels) is in `supabase/rubric.sql`; run it once in the SQL editor while no scores exist. Admins can edit item text and order after scoring starts; scores remain tied to the same item IDs. Scored items cannot be deleted or assigned a max below an existing score.
 
 **Free tier note:** free Supabase projects pause after about a week with no activity. Sign in once a week before December, or expect a one-click "restore" in the dashboard.
 

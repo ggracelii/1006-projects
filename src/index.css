@@ -336,15 +336,21 @@ th.num .sort-btn { justify-content: flex-end; }
 .rubric-title-edit { display: flex; align-items: flex-start; gap: 0.35rem; }
 .rubric-title-edit input[type="text"] { width: 20ch; }
 .rubric-drag-handle { border: 0; padding: 0.45rem 0.2rem; color: var(--muted); background: transparent; cursor: grab; line-height: 1; }
-.rubric-drag-handle:active { cursor: grabbing; }
+.rubric-table tbody tr[draggable] { cursor: grab; }
+.rubric-table tbody tr[draggable]:active { cursor: grabbing; }
 .rubric-dragging { opacity: 0.5; }
 .rubric-drop-target > td { box-shadow: inset 0 2px var(--accent); }
+.rubric-edit-cell { padding-top: 0.4rem !important; padding-bottom: 0.4rem !important; }
+.rubric-edit-cell textarea { font-size: 0.85rem; }
 .rubric-table tbody tr:hover td { background: none; }
 .rubric-desc { font-size: 0.875rem; white-space: pre-wrap; line-height: 1.55; }
 .rubric-max-label { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.85rem; }
 .rubric-max-label input { width: 5rem; }
-.rubric-add-row { margin-top: 0.75rem; width: 2rem; height: 2rem; padding: 0; font-size: 1.3rem; line-height: 1; }
-.rubric-row-actions { white-space: nowrap; }
+.rubric-edit-actions { margin: 0.4rem 0 0.85rem; gap: 0.5rem; }
+.rubric-add-cell { text-align: center; padding: 0.6rem !important; }
+.rubric-add-row { width: 2rem; height: 2rem; padding: 0; font-size: 1.3rem; line-height: 1; }
+.rubric-remove-new { margin-top: 0.6rem; }
+.rubric-dialog-actions { justify-content: flex-end; margin-top: 1.25rem; }
 .rubric-levels { margin-top: 0.85rem; border: 1px solid var(--border); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 0.85rem; }
 .rubric-levels th, .rubric-levels td { height: auto; padding: 0.55rem 0.75rem; vertical-align: top; line-height: 1.45; }
 .rubric-levels td + td, .rubric-levels th + th { border-left: 1px solid var(--border); }
