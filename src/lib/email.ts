@@ -81,19 +81,27 @@ export function confirmationEmail(meeting: { starts_at: string; ends_at: string;
   };
 }
 
-/**
- * Reminder the TA sends 12–24 hours before the review.
- * PROVISIONAL wording until Grace's draft arrives.
- */
+/** Reminder the TA sends 12–24 hours before the review. */
 export function reminderEmail(meeting: { starts_at: string; ends_at: string; location: string }): Email {
   return {
-    subject: 'Reminder: ENGI1006 Code Review',
+    subject: 'Reminder: ENGI1006 Final Project Code Review',
     body: [
       'Hi there,',
       '',
       `This is a reminder that your ENGI1006 Final Project code review is ${fmtLongRange(meeting.starts_at, meeting.ends_at)} (ET) in ${placeOf(meeting.location)}.`,
       '',
-      'Please arrive on time with your laptop charged and your project open and ready to run. Everyone in the group needs to attend; each of you will answer questions about the code on your own.',
+      'Before the review, please:',
+      '- Be on time. We have a fixed slot and can’t run over.',
+      '- Have your project open in Jupyter Notebook and ready to run.',
+      '- Be prepared to answer questions about any part of your group’s code, including parts you didn’t write.',
+      '',
+      'The review will go as follows:',
+      '1. Demo: your group runs the notebook and shows the results.',
+      '2. Walkthrough: each of you explains part of the code.',
+      '3. Python feature: each of you describes a Python feature used in the code.',
+      '4. Modifying code: each of you makes a small change to the code.',
+      '',
+      'You’ll each answer on your own, so group members can’t help each other during the questions.',
       '',
       'If something has come up and you can’t make it, please email me as soon as possible.',
       '',
