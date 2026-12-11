@@ -10,7 +10,6 @@ import { saveFile } from '../lib/download';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
 import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
-import { ActionBanners } from '../components/ActionBanners';
 import { useCourseworksExport } from '../components/CourseworksExport';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, isTestStudent, testGroupNote } from '../lib/groups';
@@ -103,7 +102,6 @@ export function Dashboard() {
           {courseworks.button}
         </div>
       </div>
-      {q.data && <ActionBanners rows={rows} />}
       <ErrorMsg error={exportErr} />
       {courseworks.panel}
       {q.isLoading ? (

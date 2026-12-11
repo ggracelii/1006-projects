@@ -7,6 +7,20 @@ import { ErrorMsg } from './ui';
 
 type Row = { group_id: string; name: string };
 
+/** One bullet per group: its name linking to the Schedule tab, and the meeting time. */
+function GroupList({ items }: { items: { row: Row; when: string }[] }) {
+  return (
+    <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.25rem', columns: '16rem', columnGap: '2rem' }}>
+      {items.map(({ row, when }) => (
+        <li key={row.group_id} style={{ breakInside: 'avoid' }}>
+          <Link to={`/groups/${row.group_id}/schedule`}>{row.name}</Link>
+          <span style={{ opacity: 0.8 }}> · {when}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Group names as links to each group's Schedule tab, with an optional note (e.g. the meeting time). */
 function GroupLinks({ items }: { items: { row: Row; note?: string }[] }) {
   return (
@@ -60,15 +74,15 @@ export function ActionBanners({ rows }: { rows: Row[] }) {
               <strong>
                 Send reminder emails: {reminders.length} group{s(reminders.length)} with a review in the next 24 hours.
               </strong>{' '}
-              <GroupLinks items={reminders.map((d) => ({ row: d.row, note: fmtDateTime(d.m.starts_at) }))} />
+              <GroupList items={reminders.map((d) => ({ row: d.row, when: fmtDateTime(d.m.starts_at) }))} />
             </div>
           )}
           {confirmations.length > 0 && (
-            <div style={reminders.length > 0 ? { marginTop: '0.4rem' } : undefined}>
+            <div style={reminders.length > 0 ? { marginTop: '0.75rem' } : undefined}>
               <strong>
                 Send confirmation emails: {confirmations.length} group{s(confirmations.length)} not confirmed yet.
               </strong>{' '}
-              <GroupLinks items={confirmations.map((d) => ({ row: d.row, note: fmtDateTime(d.m.starts_at) }))} />
+              <GroupList items={confirmations.map((d) => ({ row: d.row, when: fmtDateTime(d.m.starts_at) }))} />
             </div>
           )}
         </div>
