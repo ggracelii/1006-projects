@@ -10,6 +10,7 @@ import { entryProblem, exportFileName, fmtPts, scoreSheetRows, type RubricItem }
 import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, emailHtml, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, plainBody, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
+import { emailDue } from '../components/GroupSchedule';
 import { isTestStudent } from './groups';
 import { courseworksExport, idsFromExport, toCsv } from './courseworks';
 import type { OverviewRow } from './types';
@@ -409,5 +410,21 @@ describe('courseworks import', () => {
   });
   it('refuses files that are not a Gradebook export', () => {
     expect(() => idsFromExport(parseCsv('a,b\n1,2\n'))).toThrow(/Courseworks/);
+  });
+
+  it('banners ask for the reminder within 24 hours, otherwise the confirmation', () => {
+    const now = Date.parse('2026-12-11T17:00:00Z');
+    const m = (hours: number, c: number | null, r: number | null) => ({
+      starts_at: new Date(now + hours * 3600e3).toISOString(),
+      version: 2,
+      confirmation_sent_version: c,
+      reminder_sent_version: r,
+    });
+    expect(emailDue(m(48, null, null), now)).toBe('confirmation');
+    expect(emailDue(m(48, 1, null), now)).toBe('confirmation'); // ticked for an older time
+    expect(emailDue(m(48, 2, null), now)).toBeNull();
+    expect(emailDue(m(20, 2, null), now)).toBe('reminder');
+    expect(emailDue(m(20, null, 2), now)).toBeNull();
+    expect(emailDue(m(-1, null, null), now)).toBeNull(); // already happened
   });
 });

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AvailabilityGrid } from './AvailabilityGrid';
 import { CalendarButtons, toCalendarMeeting } from './MeetingInfo';
@@ -95,18 +95,6 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
       qc.invalidateQueries({ queryKey: ['overview'] });
     },
   });
-  const del = useMutation({
-    mutationFn: async () => must(await supabase.rpc('delete_meeting', { gid: group.id })),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['meeting', group.id] });
-      qc.invalidateQueries({ queryKey: ['taGroupsSchedule'] });
-      qc.invalidateQueries({ queryKey: ['overview'] });
-    },
-  });
-  const lock = useMutation({
-    mutationFn: async (value: boolean) => must(await supabase.rpc('set_meeting_locked', { gid: group.id, value })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
-  });
 
   if (winQ.isLoading || meetQ.isLoading || (w && availQ.isLoading) || taAvailQ.isLoading || taSchedQ.isLoading) return <Loading />;
   if (winQ.error || meetQ.error || availQ.error || taAvailQ.error || taSchedQ.error)
@@ -122,66 +110,9 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
 
   return (
     <div className="stack">
+      <MeetingAlerts group={group} people={people} subject={subject} meeting={meeting} />
       {meeting ? (
-        <div className="card">
-          <div className="spread">
-            <div>
-              <h3 style={{ marginBottom: 4 }}>
-                {fmtRange(meeting.starts_at, meeting.ends_at)}
-                {meeting.locked ? (
-                  <span className="tag ok" style={{ marginLeft: 8 }}>
-                    Locked
-                  </span>
-                ) : (
-                  <span className="tag warn" style={{ marginLeft: 8 }}>
-                    Tentative
-                  </span>
-                )}
-              </h3>
-              <div className="muted">
-                {meeting.location}
-              </div>
-            </div>
-            {canAct && (
-              <div className="row">
-                <button type="button" onClick={() => lock.mutate(!meeting.locked)} disabled={lock.isPending}>
-                  {meeting.locked ? 'Unlock (mark tentative)' : 'Lock'}
-                </button>
-                <ConfirmButton
-                  label="Delete"
-                  danger
-                  title="Delete the meeting time?"
-                  body={
-                    <p>
-                      The group goes back to having no meeting time ({fmtRange(meeting.starts_at, meeting.ends_at)} is removed). You can pick a
-                      new slot afterwards.
-                    </p>
-                  }
-                  confirmLabel="Delete"
-                  onConfirm={() => del.mutateAsync()}
-                />
-              </div>
-            )}
-          </div>
-          <div style={{ marginTop: '0.75rem' }}>
-            {/* Staff: the Google Calendar event comes with the group's students as guests (their roster email). */}
-            <CalendarButtons
-              cal={{
-                ...toCalendarMeeting(meeting, group.name, people),
-                guests: canAct ? people.filter((p) => p.kind === 'student').map((p) => p.email) : undefined,
-              }}
-            />
-          </div>
-          {canAct && (
-            <div style={{ marginTop: '0.75rem' }}>
-              <div className="stack" style={{ gap: '0.6rem' }}>
-                <EmailSent kind="confirmation" key={`c.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
-                <EmailSent kind="reminder" key={`r.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
-              </div>
-            </div>
-          )}
-          <ErrorMsg error={lock.error ?? del.error} />
-        </div>
+        <MeetingCard group={group} people={people} subject={subject} meeting={meeting} />
       ) : (
         <p className="muted">Pick a time below to schedule this review.</p>
       )}
@@ -282,11 +213,13 @@ export function GroupSchedule({ group, people, subject }: { group: Group; people
             ) : (
               <>
                 <p style={{ marginBottom: 6 }}>{missing.map((p) => p.display_name).join(', ')}</p>
-                {canAct && <EmailButton
+                {canAct && (
+                  <EmailButton
                     label="Nudge students"
                     email={nudgeEmail(w.closes_at)}
                     recipients={missing.map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
-                  />}
+                  />
+                )}
               </>
             )}
           </div>
@@ -367,6 +300,7 @@ function SetTimeForm({
       qc.invalidateQueries({ queryKey: ['meeting', group.id] });
       qc.invalidateQueries({ queryKey: ['taGroupsSchedule'] });
       qc.invalidateQueries({ queryKey: ['overview'] });
+      qc.invalidateQueries({ queryKey: ['meetingStatus'] });
     },
   });
   const body = (
@@ -434,6 +368,170 @@ function SetTimeForm({
   );
 }
 
+/** The scheduled meeting: time, place, lock/delete, calendar, and the confirmation and reminder emails. Shown on Overview and Schedule. */
+export function MeetingCard({
+  group,
+  people,
+  subject,
+  meeting,
+}: {
+  group: Group;
+  people: GroupPerson[];
+  subject: Subject;
+  meeting: Meeting;
+}) {
+  const qc = useQueryClient();
+  const canAct = !subject.readOnly;
+  const del = useMutation({
+    mutationFn: async () => must(await supabase.rpc('delete_meeting', { gid: group.id })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['meeting', group.id] });
+      qc.invalidateQueries({ queryKey: ['taGroupsSchedule'] });
+      qc.invalidateQueries({ queryKey: ['overview'] });
+      qc.invalidateQueries({ queryKey: ['meetingStatus'] });
+    },
+  });
+  const lock = useMutation({
+    mutationFn: async (value: boolean) => must(await supabase.rpc('set_meeting_locked', { gid: group.id, value })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
+  });
+
+  return (
+    <div className="card">
+      <div className="spread">
+        <div>
+          <h3 style={{ marginBottom: 4 }}>
+            {fmtRange(meeting.starts_at, meeting.ends_at)}
+            {meeting.locked ? (
+              <span className="tag ok" style={{ marginLeft: 8 }}>
+                Locked
+              </span>
+            ) : (
+              <span className="tag warn" style={{ marginLeft: 8 }}>
+                Tentative
+              </span>
+            )}
+          </h3>
+          <div className="muted">{meeting.location}</div>
+        </div>
+        {canAct && (
+          <div className="row">
+            <button type="button" onClick={() => lock.mutate(!meeting.locked)} disabled={lock.isPending}>
+              {meeting.locked ? 'Unlock (mark tentative)' : 'Lock'}
+            </button>
+            <ConfirmButton
+              label="Delete"
+              danger
+              title="Delete the meeting time?"
+              body={
+                <p>
+                  The group goes back to having no meeting time ({fmtRange(meeting.starts_at, meeting.ends_at)} is removed). You can pick a
+                  new slot afterwards.
+                </p>
+              }
+              confirmLabel="Delete"
+              onConfirm={() => del.mutateAsync()}
+            />
+          </div>
+        )}
+      </div>
+      <div style={{ marginTop: '0.75rem' }}>
+        {/* Staff: the Google Calendar event comes with the group's students as guests (their roster email). */}
+        <CalendarButtons
+          cal={{
+            ...toCalendarMeeting(meeting, group.name, people),
+            guests: canAct ? people.filter((p) => p.kind === 'student').map((p) => p.email) : undefined,
+          }}
+        />
+      </div>
+      {canAct && (
+        <div style={{ marginTop: '0.75rem' }}>
+          <div className="stack" style={{ gap: '0.6rem' }}>
+            <EmailSent kind="confirmation" key={`c.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
+            <EmailSent kind="reminder" key={`r.${meeting.id}.${meeting.version}`} meeting={meeting} group={group} people={people} />
+          </div>
+        </div>
+      )}
+      <ErrorMsg error={lock.error ?? del.error} />
+    </div>
+  );
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** Which email a scheduled meeting still needs: the reminder within 24 hours of it, otherwise the confirmation. */
+export function emailDue(
+  m: Pick<Meeting, 'starts_at' | 'version' | 'confirmation_sent_version' | 'reminder_sent_version'>,
+  now: number,
+): 'reminder' | 'confirmation' | null {
+  const left = new Date(m.starts_at).getTime() - now;
+  if (left <= 0) return null;
+  if (left <= DAY_MS) return m.reminder_sent_version === m.version ? null : 'reminder';
+  return m.confirmation_sent_version === m.version ? null : 'confirmation';
+}
+
+/** Banners on a group's Overview and Schedule: no meeting yet, or an email still to send (with the button). */
+export function MeetingAlerts({
+  group,
+  people,
+  subject,
+  meeting,
+  scheduleLink = false,
+}: {
+  group: Group;
+  people: GroupPerson[];
+  subject: Subject;
+  meeting: Meeting | null;
+  /** Overview: link to the Schedule tab to pick a time. */
+  scheduleLink?: boolean;
+}) {
+  const now = useNow();
+  if (!meeting)
+    return (
+      <div className="banner amber" role="status">
+        <span>
+          <strong>No meeting scheduled yet.</strong> {scheduleLink ? 'Pick a time for this group’s code review.' : 'Pick a time below.'}
+        </span>
+        {scheduleLink && (
+          <Link className="btn primary" to={`/groups/${group.id}/schedule`}>
+            Schedule meeting
+          </Link>
+        )}
+      </div>
+    );
+  const due = emailDue(meeting, now);
+  if (!due) return null;
+  return (
+    <div className="banner error" role="alert">
+      <span>
+        {due === 'reminder' ? (
+          <>
+            <strong>Send the reminder email.</strong> This review is in under 24 hours ({fmtRange(meeting.starts_at, meeting.ends_at)}).
+          </>
+        ) : (
+          <>
+            <strong>Send the confirmation email.</strong> Students haven’t been sent the confirmation for{' '}
+            {fmtRange(meeting.starts_at, meeting.ends_at)} yet.
+          </>
+        )}
+      </span>
+      {!subject.readOnly && (
+        <EmailSent kind={due} meeting={meeting} group={group} people={people} buttonOnly key={`${due}.${meeting.version}`} />
+      )}
+    </div>
+  );
+}
+
+/** The current time, updated every minute (for "within 24 hours" checks). */
+export function useNow(everyMs = 60_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(t);
+  }, [everyMs]);
+  return now;
+}
+
 const EMAILS = {
   confirmation: {
     label: 'Send confirmation email',
@@ -460,15 +558,41 @@ const EMAILS = {
  * sets itself when the Gmail draft is opened, and only counts for the current meeting version, so changing
  * the time or place clears it.
  */
-function EmailSent({ kind, meeting, group, people }: { kind: keyof typeof EMAILS; meeting: Meeting; group: Group; people: GroupPerson[] }) {
+function EmailSent({
+  kind,
+  meeting,
+  group,
+  people,
+  buttonOnly = false,
+}: {
+  kind: keyof typeof EMAILS;
+  meeting: Meeting;
+  group: Group;
+  people: GroupPerson[];
+  /** Just the button (it still ticks "sent" when the draft opens), for the banner. */
+  buttonOnly?: boolean;
+}) {
   const cfg = EMAILS[kind];
   const qc = useQueryClient();
   const [auto, setAuto] = useState(false);
   const sentOnServer = cfg.version(meeting) === meeting.version;
   const mark = useMutation({
     mutationFn: async (value: boolean) => must(await supabase.rpc(cfg.rpc, { gid: group.id, value })),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['meeting', group.id] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['meeting', group.id] });
+      qc.invalidateQueries({ queryKey: ['meetingStatus'] });
+    },
   });
+  const recipients = people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }));
+  if (buttonOnly)
+    return (
+      <EmailButton
+        label={cfg.label.replace(/ \(.*\)$/, '')}
+        email={cfg.build(meeting)}
+        recipients={recipients}
+        onOpened={() => mark.mutate(true)}
+      />
+    );
   // Show the click right away; fall back to the server once it answers.
   const sent = mark.isPending ? !!mark.variables : sentOnServer;
   const by = people.find((p) => p.profile_id && p.profile_id === cfg.by(meeting))?.display_name;
@@ -480,12 +604,7 @@ function EmailSent({ kind, meeting, group, people }: { kind: keyof typeof EMAILS
   return (
     <div className="stack" style={{ gap: '0.35rem' }}>
       <div className="row" style={{ alignItems: 'center', gap: '0.75rem' }}>
-        <EmailButton
-          label={cfg.label}
-          email={cfg.build(meeting)}
-          recipients={people.filter((p) => p.kind === 'student').map((p) => ({ name: p.display_name, email: p.contact_email || p.email }))}
-          onOpened={() => set(true, true)}
-        />
+        <EmailButton label={cfg.label} email={cfg.build(meeting)} recipients={recipients} onOpened={() => set(true, true)} />
         <label style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontWeight: 400, margin: 0 }}>
           <input
             type="checkbox"

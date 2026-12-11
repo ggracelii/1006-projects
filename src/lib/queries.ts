@@ -1,6 +1,6 @@
 // Data hooks. Every query runs under the signed-in user's RLS.
 import { useQuery } from '@tanstack/react-query';
-import { must, supabase } from './supabase';
+import { fetchAll, must, supabase } from './supabase';
 import type { AvailabilityWindow, Group, GroupPerson, Meeting, MeetingChange, OverviewRow, Submission } from './types';
 import type { RubricItem, ScoreRow } from './grading';
 
@@ -218,4 +218,15 @@ export function busySlots(slots: string[], slotMinutes: number, meetings: TaMeet
     if (hit) out.set(slot, `${hit.group_name} meeting`);
   }
   return out;
+}
+
+/** Every meeting the user can see, with the email ticks, for the "to do" banners on My groups and Dashboard. */
+export function useMeetingStatus() {
+  return useQuery({
+    queryKey: ['meetingStatus'],
+    queryFn: async () =>
+      await fetchAll<
+        Pick<Meeting, 'group_id' | 'starts_at' | 'ends_at' | 'version' | 'confirmation_sent_version' | 'reminder_sent_version'>
+      >('meetings', 'group_id,starts_at,ends_at,version,confirmation_sent_version,reminder_sent_version'),
+  });
 }

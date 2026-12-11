@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSubject } from '../lib/auth';
 import { useGroup, useGroupPeople, useMeeting, useOverview, useWindow } from '../lib/queries';
 import { must, supabase } from '../lib/supabase';
-import { fmtDateTime, fmtRange } from '../lib/time';
+import { fmtDateTime } from '../lib/time';
 import type { GroupPerson, Group } from '../lib/types';
-import { GroupSchedule } from '../components/GroupSchedule';
+import { GroupSchedule, MeetingAlerts, MeetingCard } from '../components/GroupSchedule';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { ScoreSheet } from '../components/ScoreSheet';
 import { SubmissionsPanel } from '../components/Submissions';
@@ -16,6 +16,7 @@ import { useUnread } from '../lib/queries';
 import { AvailabilityPage } from './Student';
 import { isTestGroup, testGroupNote } from '../lib/groups';
 import { NudgeAll } from '../components/NudgeAll';
+import { ActionBanners } from '../components/ActionBanners';
 
 /** TA home: one row per assigned group, sorted by next action needed. */
 export function MyGroups() {
@@ -52,9 +53,12 @@ export function MyGroups() {
       ) : q.error ? (
         <ErrorMsg error={q.error} />
       ) : rows.length === 0 ? (
-        <Empty>{subject.role === 'admin' ? "You aren't the TA for any groups." : 'No groups assigned to you yet. A head TA will add them.'}</Empty>
+        <Empty>
+          {subject.role === 'admin' ? "You aren't the TA for any groups." : 'No groups assigned to you yet. A head TA will add them.'}
+        </Empty>
       ) : (
         <>
+          <ActionBanners rows={rows} />
           {!subject.readOnly && <NudgeAll rows={rows} />}
           <GroupTable rows={rows} defaultSort={{ key: 'meeting', dir: 'asc' }} />
         </>
@@ -120,11 +124,12 @@ function GroupOverview({ group, people }: { group: Group; people: GroupPerson[] 
   const subject = useSubject();
   const winQ = useWindow(group.id);
   const meetQ = useMeeting(group.id);
-  const meeting = meetQ.data?.meeting;
+  const meeting = meetQ.data?.meeting ?? null;
   const students = people.filter((p) => p.kind === 'student');
   const tas = people.filter((p) => p.kind === 'ta');
   return (
     <div className="stack">
+      {meetQ.data && <MeetingAlerts group={group} people={people} subject={subject} meeting={meeting} scheduleLink />}
       <div className="table-wrap">
         <table>
           <thead>
@@ -163,13 +168,15 @@ function GroupOverview({ group, people }: { group: Group; people: GroupPerson[] 
             ? `${winQ.data.reopened ? 'Reopened' : new Date(winQ.data.closes_at) > new Date() ? 'Open' : 'Closed'} · fill-by ${fmtDateTime(winQ.data.closes_at)}`
             : 'No window yet'}
         </dd>
-        <dt>Meeting</dt>
-        <dd>
-          {meeting
-            ? `${fmtRange(meeting.starts_at, meeting.ends_at)}, ${meeting.location}${meeting.locked ? '' : ' (tentative)'}`
-            : 'Not set'}
-        </dd>
+        {!meeting && (
+          <>
+            <dt>Meeting</dt>
+            <dd>{meetQ.isLoading ? '…' : 'Not set'}</dd>
+          </>
+        )}
       </dl>
+      <ErrorMsg error={meetQ.error} />
+      {meeting && <MeetingCard group={group} people={people} subject={subject} meeting={meeting} />}
       {subject.role === 'admin' && !subject.readOnly && <AdminGroupTools group={group} people={people} />}
     </div>
   );
