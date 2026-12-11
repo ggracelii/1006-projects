@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { courseworksImport, parseCsv, toCsv, type CourseworksResult } from '../lib/courseworks';
 import { maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
-import { isTestGroup } from '../lib/groups';
+import { isTestGroup, isTestStudent } from '../lib/groups';
 import { fetchAll } from '../lib/supabase';
 import { ErrorMsg } from './ui';
 
@@ -41,7 +41,7 @@ async function submittedScores() {
   const hubUnis = new Set<string>();
   const incomplete: string[] = [];
   for (const r of roster) {
-    if (r.role !== 'student' || !r.uni) continue;
+    if (r.role !== 'student' || !r.uni || isTestStudent(r.uni)) continue;
     const gid = groupOf.get(r.email);
     if (gid && isTestGroup(groupName.get(gid) ?? '')) continue;
     const uni = r.uni.trim().toLowerCase();

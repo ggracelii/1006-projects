@@ -10,6 +10,7 @@ import { entryProblem, fmtPts, scoreSheetRows, type RubricItem } from './grading
 import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
+import { isTestStudent } from './groups';
 import { courseworksImport, toCsv } from './courseworks';
 import type { OverviewRow } from './types';
 
@@ -308,6 +309,13 @@ describe('group table sorting', () => {
   });
   it('sorts scores by sheet status', () => {
     expect(names(sortGroups(rows, 'scores', 'asc'))).toEqual(['002', '100', '010']);
+  });
+});
+
+describe('test students', () => {
+  it('are recognised by their -test UNI', () => {
+    expect(['gll2114-test', 'cdm6-test', 'FOA2008-TEST'].every(isTestStudent)).toBe(true);
+    expect(['gll2114', 'cdm6', 'foa2008', 'ab1234', '', null].some(isTestStudent)).toBe(false);
   });
 });
 

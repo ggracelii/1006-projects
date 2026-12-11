@@ -11,7 +11,7 @@ import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
 import { useCourseworksExport } from '../components/CourseworksExport';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
-import { groupLabel, isTestGroup, testGroupNote } from '../lib/groups';
+import { groupLabel, isTestGroup, isTestStudent, testGroupNote } from '../lib/groups';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -80,7 +80,7 @@ export function Dashboard() {
             review: gid && meetingOf.get(gid) ? fmtDateTime(meetingOf.get(gid)!) : '',
           };
         })
-        .filter((s) => !isTestGroup(s.group))
+        .filter((s) => !isTestGroup(s.group) && !isTestStudent(s.uni))
         .sort((a, b) => a.group.localeCompare(b.group) || a.uni.localeCompare(b.uni));
       downloadXlsx(`engi1006-scores-${today()}.xlsx`, scoreSheetRows(students, rubric, scores), 'Scores');
     } catch (e) {
