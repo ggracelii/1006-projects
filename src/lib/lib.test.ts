@@ -10,6 +10,7 @@ import { entryProblem, fmtPts, scoreSheetRows, type RubricItem } from './grading
 import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
+import { courseworksImport, toCsv } from './courseworks';
 import type { OverviewRow } from './types';
 
 describe('time zones', () => {
@@ -307,5 +308,37 @@ describe('group table sorting', () => {
   });
   it('sorts scores by sheet status', () => {
     expect(names(sortGroups(rows, 'scores', 'asc'))).toEqual(['002', '100', '010']);
+  });
+});
+
+describe('courseworks import', () => {
+  const exported = parseCsv(
+    '﻿Student,ID,SIS User ID,SIS Login ID,Root Account,Section,Quiz 1 (17),Current Score\r\n' +
+      '    Points Possible,,,,,,6.00,(read only)\r\n' +
+      '"Doe, Jane",1,111,ab1234,cw,ENGI 1006,5,80\r\n' +
+      'Lee Sam,2,222,cd5678,cw,ENGI 1006,6,90\r\n' +
+      'Test Student,3,,,cw,ENGI 1006,,\r\n' +
+      'Ng Kim,4,444,EF9012,cw,ENGI 1006,,\r\n',
+  );
+  it('parses quoted fields and the BOM', () => {
+    expect(exported[0][0]).toBe('Student');
+    expect(exported[2][0]).toBe('Doe, Jane');
+  });
+  it('keeps the student columns, drops other assignments, fills scores by UNI', () => {
+    const r = courseworksImport(exported, new Map([['ab1234', 8.5], ['ef9012', 0], ['zz0000', 7]]), new Set(['ab1234', 'cd5678', 'ef9012']), 'Final Project Code Review', 10);
+    expect(r.rows[0]).toEqual(['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Root Account', 'Section', 'Final Project Code Review']);
+    expect(r.rows[1]).toEqual(['    Points Possible', '', '', '', '', '', 10]);
+    expect(r.rows[2]).toEqual(['Doe, Jane', '1', '111', 'ab1234', 'cw', 'ENGI 1006', 8.5]);
+    expect(r.rows[3][6]).toBeNull();
+    expect(r.rows[4][6]).toBeNull();
+    expect(r.rows[5][6]).toBe(0);
+    expect(r).toMatchObject({ filled: 2, blank: ['cd5678'], notOnHub: [], notInCourseworks: ['zz0000'] });
+    const csv = toCsv(r.rows);
+    expect(csv.startsWith('﻿Student,ID')).toBe(true);
+    expect(csv).toContain('"Doe, Jane",1,111,ab1234,cw,ENGI 1006,8.5\r\n');
+    expect(parseCsv(csv)[2][0]).toBe('Doe, Jane');
+  });
+  it('refuses files that are not a Gradebook export', () => {
+    expect(() => courseworksImport(parseCsv('a,b\n1,2\n'), new Map(), new Set(), 'X', 10)).toThrow(/Courseworks/);
   });
 });

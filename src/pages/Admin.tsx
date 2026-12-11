@@ -3,29 +3,15 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
-import { must, supabase } from '../lib/supabase';
+import { fetchAll, must, supabase } from '../lib/supabase';
 import { scoreSheetRows, type RubricItem, type ScoreRow } from '../lib/grading';
 import { downloadXlsx } from '../lib/xlsx';
 import { previewImport, type ImportPreview, type Role } from '../lib/importRoster';
 import { fmtDateTime, fromNyInput, toNyInput } from '../lib/time';
 import { GroupTable, nextAction } from '../components/GroupTable';
+import { useCourseworksExport } from '../components/CourseworksExport';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 import { groupLabel, isTestGroup, testGroupNote } from '../lib/groups';
-
-/** Page through a table past PostgREST's default 1000-row cap. */
-async function fetchAll<T>(table: string, select = '*'): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += 1000) {
-    const rows = must(
-      await supabase
-        .from(table)
-        .select(select)
-        .range(from, from + 999),
-    ) as T[];
-    out.push(...rows);
-    if (rows.length < 1000) return out;
-  }
-}
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -36,6 +22,7 @@ export function Dashboard() {
   const [ta, setTa] = useState('');
   const [status, setStatus] = useState('');
   const [exporting, setExporting] = useState(false);
+  const courseworks = useCourseworksExport();
   const [exportErr, setExportErr] = useState<unknown>(null);
   const rows = useMemo(() => q.data ?? [], [q.data]);
   const tas = useMemo(
@@ -107,11 +94,15 @@ export function Dashboard() {
     <>
       <div className="page-head">
         <h1>Dashboard</h1>
-        <button type="button" onClick={exportScores} disabled={exporting}>
-          {exporting ? 'Exporting…' : 'Export scores (.xlsx)'}
-        </button>
+        <div className="row">
+          <button type="button" onClick={exportScores} disabled={exporting}>
+            {exporting ? 'Exporting…' : 'Export scores (.xlsx)'}
+          </button>
+          {courseworks.button}
+        </div>
       </div>
       <ErrorMsg error={exportErr} />
+      {courseworks.panel}
       {q.isLoading ? (
         <Loading />
       ) : q.error ? (
