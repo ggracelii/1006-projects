@@ -11,7 +11,7 @@ import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
 import { isTestStudent } from './groups';
-import { courseworksImport, toCsv } from './courseworks';
+import { courseworksFromHub, courseworksImport, toCsv } from './courseworks';
 import type { OverviewRow } from './types';
 
 describe('time zones', () => {
@@ -345,6 +345,16 @@ describe('courseworks import', () => {
     expect(csv.startsWith('﻿Student,ID')).toBe(true);
     expect(csv).toContain('"Doe, Jane",1,111,ab1234,cw,ENGI 1006,8.5\r\n');
     expect(parseCsv(csv)[2][0]).toBe('Doe, Jane');
+  });
+  it('builds the file straight from the hub, matched by UNI', () => {
+    const r = courseworksFromHub([{ name: 'Sam Lee', uni: 'CD5678' }, { name: 'Jane Doe', uni: 'ab1234' }], new Map([['ab1234', 9.5]]), 'Final Project Code Review', 10);
+    expect(r.rows).toEqual([
+      ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Final Project Code Review'],
+      ['Points Possible', '', '', '', '', 10],
+      ['Jane Doe', '', '', 'ab1234', '', 9.5],
+      ['Sam Lee', '', '', 'cd5678', '', null],
+    ]);
+    expect(r).toMatchObject({ filled: 1, blank: ['cd5678'] });
   });
   it('refuses files that are not a Gradebook export', () => {
     expect(() => courseworksImport(parseCsv('a,b\n1,2\n'), new Map(), new Set(), 'X', 10)).toThrow(/Courseworks/);

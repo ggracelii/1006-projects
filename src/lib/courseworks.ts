@@ -74,3 +74,28 @@ export function courseworksImport(
   res.notInCourseworks = [...scores.keys()].filter((u) => !seen.has(u)).sort();
   return res;
 }
+
+/**
+ * The same import file without a Courseworks export to start from: one row per hub student, matched in
+ * Courseworks by SIS Login ID (the UNI). Canvas IDs are left blank because the hub doesn't have them.
+ */
+export function courseworksFromHub(
+  students: { name: string; uni: string }[],
+  scores: Map<string, number>,
+  column: string,
+  maxPoints: number,
+): CourseworksResult {
+  const rows: (string | number | null)[][] = [
+    ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', column],
+    ['Points Possible', '', '', '', '', maxPoints],
+  ];
+  const res: CourseworksResult = { rows, filled: 0, blank: [], notOnHub: [], notInCourseworks: [] };
+  for (const s of [...students].sort((a, b) => a.name.localeCompare(b.name) || a.uni.localeCompare(b.uni))) {
+    const uni = s.uni.trim().toLowerCase();
+    const score = scores.get(uni);
+    if (score != null) res.filled++;
+    else res.blank.push(uni);
+    rows.push([s.name, '', '', uni, '', score ?? null]);
+  }
+  return res;
+}

@@ -25,7 +25,7 @@ A small web app for the ENGI 1006 final project code reviews (Dec 12–23, 2026)
   - reassign TAs and move students
   - "View as" any student or TA: the server treats the admin as that person for up to 2 hours, so they can do everything that person can (post, upload, fill in availability); a "Return to admin" button sits in the corner. Things done this way belong to that person; start/stop is in `audit_log` with the real admin. People who haven't signed in yet have no account, so they are shown read-only.
   - export scores to Excel (.xlsx): UNI, TA, review date, one column per rubric item (with adjustments), total, No show, Incomplete
-  - Export for Courseworks (.csv): pick the Gradebook export from Courseworks (Grades → Export); the hub returns a copy with the student columns and a new "Final Project Code Review" column filled from submitted score sheets (matched by UNI = SIS Login ID). Import it under Grades → Import as a new assignment. Runs in the browser; nothing is uploaded.
+  - Export for Courseworks (.csv): one click downloads a CSV with every student (name, UNI as SIS Login ID) and a new "Final Project Code Review" column filled from submitted score sheets. Fallback if Courseworks doesn't match students: build it from a Courseworks Gradebook export (Grades → Export), which keeps Courseworks' own student IDs. Import it under Grades → Import as a new assignment. Runs in the browser; nothing is uploaded.
 
 **Link for students:** <https://engi1006-hub.vercel.app/schedule>. It opens the student's availability page, going through Google sign-in first if needed.
 
