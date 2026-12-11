@@ -493,4 +493,24 @@ select test.fails($$select public.staff_group_overview()$$, 'permission denied%'
 reset role;
 \echo ok  RPC permissions, anon
 
+-- ── Courseworks IDs: admins only ──
+begin;
+insert into public.courseworks_ids (uni, student, canvas_id) values ('st001', 'One, Student', '123');
+select test.login('st001@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select count(*) from public.courseworks_ids) = 0, 'student cannot read courseworks ids'; end $t$;
+select test.fails($$insert into public.courseworks_ids (uni) values ('x1')$$, '%row-level security%');
+reset role;
+select test.login('ta01@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select count(*) from public.courseworks_ids) = 0, 'TA cannot read courseworks ids'; end $t$;
+reset role;
+select test.login('head1@columbia.edu');
+set role authenticated;
+do $t$ begin assert (select canvas_id from public.courseworks_ids where uni = 'st001') = '123', 'admin reads courseworks ids'; end $t$;
+insert into public.courseworks_ids (uni, canvas_id) values ('st002', '456');
+reset role;
+rollback;
+\echo ok  courseworks ids
+
 \echo ALL RLS TESTS PASSED

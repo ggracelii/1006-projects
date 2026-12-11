@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
-import { courseworksFromHub, courseworksImport, parseCsv, toCsv, type CourseworksResult } from '../lib/courseworks';
+import { courseworksExport, idsFromExport, parseCsv, toCsv, type CourseworksId, type CourseworksResult } from '../lib/courseworks';
 import { maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
 import { isTestGroup, isTestStudent } from '../lib/groups';
-import { fetchAll } from '../lib/supabase';
+import { fetchAll, must, supabase } from '../lib/supabase';
 import { ErrorMsg } from './ui';
 
 const COLUMN = 'Final Project Code Review';
@@ -18,15 +18,16 @@ function download(filename: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** UNI (lowercase) -> total score, for students whose group's score sheet is submitted. */
-async function submittedScores() {
-  const [roster, members, groups, sheets, scores, rubric] = await Promise.all([
+/** Hub students (no test students), their stored Courseworks IDs, and totals for submitted score sheets. */
+async function loadExport() {
+  const [roster, members, groups, sheets, scores, rubric, cwIds] = await Promise.all([
     fetchAll<{ email: string; uni: string; role: string; legal_name: string }>('roster', 'email,uni,role,legal_name'),
     fetchAll<{ group_id: string; email: string }>('group_members'),
     fetchAll<{ id: string; name: string }>('groups', 'id,name'),
     fetchAll<{ id: string; group_id: string; status: string; incomplete: boolean }>('score_sheets', 'id,group_id,status,incomplete'),
     fetchAll<ScoreRow>('scores'),
     fetchAll<RubricItem>('rubric_items'),
+    fetchAll<CourseworksId>('courseworks_ids', 'uni,student,canvas_id,sis_user_id,root_account,section'),
   ]);
   const groupName = new Map(groups.map((g) => [g.id, g.name]));
   const groupOf = new Map(members.map((m) => [m.email, m.group_id]));
@@ -38,7 +39,6 @@ async function submittedScores() {
     bySheet.set(s.sheet_id, m);
   }
   const totals = new Map<string, number>();
-  const hubUnis = new Set<string>();
   const students: { name: string; uni: string }[] = [];
   const incomplete: string[] = [];
   for (const r of roster) {
@@ -46,7 +46,6 @@ async function submittedScores() {
     const gid = groupOf.get(r.email);
     if (gid && isTestGroup(groupName.get(gid) ?? '')) continue;
     const uni = r.uni.trim().toLowerCase();
-    hubUnis.add(uni);
     students.push({ name: r.legal_name, uni });
     const sheet = gid ? sheetOf.get(gid) : undefined;
     if (sheet?.status !== 'submitted') continue;
@@ -54,32 +53,54 @@ async function submittedScores() {
     totals.set(uni, Math.round((writtenTotal(rubric, m) + reviewTotal(rubric, m, r.email)) * 100) / 100);
     if (sheet.incomplete) incomplete.push(uni);
   }
-  return { totals, hubUnis, students, incomplete: incomplete.sort(), max: maxFor(rubric, 'written_code') + maxFor(rubric, 'code_review') };
+  return {
+    students,
+    totals,
+    ids: new Map(cwIds.map((c) => [c.uni, c])),
+    incomplete: incomplete.sort(),
+    max: maxFor(rubric, 'written_code') + maxFor(rubric, 'code_review'),
+  };
 }
 
 /**
- * Dashboard button: downloads a CSV to import into Courseworks with one new column, "Final Project Code
- * Review", filled from submitted score sheets (students matched by UNI). Fallback: build the same file
- * from a Courseworks Gradebook export, which carries Canvas's own student IDs. Returns the button and the
- * result panel separately so the page can place them.
+ * Dashboard button: downloads a CSV to import into Courseworks, with Courseworks' own student columns
+ * (stored on the hub) and one new column, "Final Project Code Review", from submitted score sheets.
+ * A link in the result panel refreshes the stored IDs from a newer Courseworks Gradebook export.
+ * Returns the button and the panel separately so the page can place them.
  */
 export function useCourseworksExport() {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
+  const [updated, setUpdated] = useState<number | null>(null);
   const [result, setResult] = useState<(CourseworksResult & { incomplete: string[]; max: number; file: string }) | null>(null);
 
-  const run = async (file: File | null) => {
+  const run = async () => {
     setBusy(true);
     setErr(null);
     setResult(null);
     try {
-      const exported = file ? parseCsv(await file.text()) : null;
-      const { totals, hubUnis, students, incomplete, max } = await submittedScores();
-      const r = exported ? courseworksImport(exported, totals, hubUnis, COLUMN, max) : courseworksFromHub(students, totals, COLUMN, max);
+      const { students, totals, ids, incomplete, max } = await loadExport();
+      const r = courseworksExport(students, ids, totals, COLUMN, max);
       const name = `engi1006-scores-for-courseworks-${new Date().toISOString().slice(0, 10)}.csv`;
       download(name, toCsv(r.rows));
       setResult({ ...r, incomplete: incomplete.filter((u) => totals.has(u)), max, file: name });
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateIds = async (file: File) => {
+    setBusy(true);
+    setErr(null);
+    setUpdated(null);
+    try {
+      const rows = idsFromExport(parseCsv(await file.text()));
+      if (rows.length === 0) throw new Error('No students with a UNI login found in that file.');
+      must(await supabase.from('courseworks_ids').upsert(rows.map((r) => ({ ...r, updated_at: new Date().toISOString() }))));
+      setUpdated(rows.length);
     } catch (e) {
       setErr(e);
     } finally {
@@ -91,25 +112,18 @@ export function useCourseworksExport() {
   const list = (unis: string[]) => <span className="mono">{unis.join(', ')}</span>;
 
   const button = (
-    <>
-      <button type="button" onClick={() => run(null)} disabled={busy}>
-        {busy ? 'Building…' : 'Export for Courseworks (.csv)'}
-      </button>
-      <input
-        ref={input}
-        type="file"
-        accept=".csv,text/csv"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) run(f);
-        }}
-      />
-    </>
+    <button type="button" onClick={run} disabled={busy}>
+      {busy ? 'Working…' : 'Export for Courseworks (.csv)'}
+    </button>
   );
-  const panel = (err != null || result) && (
+  const panel = (err != null || result || updated != null) && (
     <div className="card stack" style={{ marginBottom: '1rem' }}>
       <ErrorMsg error={err} />
+      {updated != null && (
+        <p className="ok-text" style={{ margin: 0 }}>
+          Updated Courseworks IDs for {updated} students. Export again to use them.
+        </p>
+      )}
       {result && (
         <>
           <p style={{ margin: 0 }}>
@@ -127,31 +141,35 @@ export function useCourseworksExport() {
               Scored, but the review was marked incomplete ({result.incomplete.length}): {list(result.incomplete)}
             </p>
           )}
-          {result.notOnHub.length > 0 && (
-            <details className="muted">
-              <summary>In Courseworks but not on the hub, left blank ({result.notOnHub.length})</summary>
-              {list(result.notOnHub)}
-            </details>
-          )}
-          {result.notInCourseworks.length > 0 && (
+          {result.noIds.length > 0 && (
             <p className="banner amber" style={{ margin: 0 }}>
-              Have a score but aren’t in this Courseworks file, so they’re missing from the import ({result.notInCourseworks.length}):{' '}
-              {list(result.notInCourseworks)}
+              No Courseworks IDs stored, so these rows only have the UNI and Courseworks may not match them ({result.noIds.length}):{' '}
+              {list(result.noIds)}
             </p>
           )}
           <p className="faint" style={{ margin: 0, fontSize: '0.85rem' }}>
             In Courseworks: Grades → Import → choose this file → Upload Data. For “{COLUMN}” pick “A new assignment” with {result.max}{' '}
             points possible, then review the changes and Save.
           </p>
-          <p className="faint" style={{ margin: 0, fontSize: '0.85rem' }}>
-            If Courseworks doesn’t recognise some students, export the Gradebook from Courseworks (Grades → Export) and{' '}
-            <button type="button" className="link" onClick={() => input.current?.click()} disabled={busy}>
-              build the file from that export
-            </button>{' '}
-            instead; it uses Courseworks’ own student IDs.
-          </p>
         </>
       )}
+      <p className="faint" style={{ margin: 0, fontSize: '0.85rem' }}>
+        Class list changed in Courseworks? Export the Gradebook there (Grades → Export) and{' '}
+        <button type="button" className="link" onClick={() => input.current?.click()} disabled={busy}>
+          update the stored Courseworks IDs
+        </button>
+        .
+      </p>
+      <input
+        ref={input}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) updateIds(f);
+        }}
+      />
     </div>
   );
   return { button, panel };

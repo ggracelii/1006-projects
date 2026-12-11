@@ -11,7 +11,7 @@ import { buildXlsx, crc32 } from './xlsx';
 import { confirmationEmail, fmtLong, fmtLongRange, gmailComposeUrl, nudgeEmail, reminderEmail } from './email';
 import { sortGroups } from '../components/GroupTable';
 import { isTestStudent } from './groups';
-import { courseworksFromHub, courseworksImport, toCsv } from './courseworks';
+import { courseworksExport, idsFromExport, toCsv } from './courseworks';
 import type { OverviewRow } from './types';
 
 describe('time zones', () => {
@@ -271,13 +271,19 @@ describe('template emails', () => {
     expect(n.body).toContain('by Thursday, Dec 10 at 11:59 PM (ET): ');
     expect(n.body).toContain('/schedule');
     expect(n.body).toContain('I’ll confirm a time');
-    const c = confirmationEmail({ starts_at: '2026-12-12T19:00:00Z', ends_at: '2026-12-12T19:20:00Z', location: 'CS@CU SLC in Schermerhorn' });
+    const c = confirmationEmail({
+      starts_at: '2026-12-12T19:00:00Z',
+      ends_at: '2026-12-12T19:20:00Z',
+      location: 'CS@CU SLC in Schermerhorn',
+    });
     expect(c.subject).toBe('ENGI1006 Code Review Scheduled');
     expect(c.body).toContain('Saturday, Dec 12 at 2:00–2:20 PM (ET)');
     expect(c.body).toContain('CS@CU Student Learning Center on the third floor of Schermerhorn');
   });
   it('puts students only in Bcc', () => {
-    const u = new URL(gmailComposeUrl({ subject: 's', body: 'b' }, ['a@columbia.edu', 'b@columbia.edu', 'a@columbia.edu'], 'ta@columbia.edu'));
+    const u = new URL(
+      gmailComposeUrl({ subject: 's', body: 'b' }, ['a@columbia.edu', 'b@columbia.edu', 'a@columbia.edu'], 'ta@columbia.edu'),
+    );
     expect(u.searchParams.get('bcc')).toBe('a@columbia.edu,b@columbia.edu');
     expect(u.searchParams.get('to')).toBeNull();
     expect(u.searchParams.get('cc')).toBeNull();
@@ -287,10 +293,25 @@ describe('template emails', () => {
 
 describe('group table sorting', () => {
   const row = (name: string, extra: Partial<OverviewRow> = {}): OverviewRow => ({
-    group_id: name, name, project_title: null, members: [], tas: [], member_count: 3, filled_count: 0,
-    window_closes_at: null, window_reopened: null, meeting_starts: null, meeting_ends: null, meeting_locked: null,
-    meeting_location: null, submission_count: 0, last_submission_at: null, sheet_status: 'not_started',
-    written_total: null, review_total: null, ...extra,
+    group_id: name,
+    name,
+    project_title: null,
+    members: [],
+    tas: [],
+    member_count: 3,
+    filled_count: 0,
+    window_closes_at: null,
+    window_reopened: null,
+    meeting_starts: null,
+    meeting_ends: null,
+    meeting_locked: null,
+    meeting_location: null,
+    submission_count: 0,
+    last_submission_at: null,
+    sheet_status: 'not_started',
+    written_total: null,
+    review_total: null,
+    ...extra,
   });
   const rows = [
     row('Group 010', { meeting_starts: '2026-12-14T15:00:00Z', sheet_status: 'submitted', tas: [{ email: 'b', name: 'Bo' }] }),
@@ -321,42 +342,48 @@ describe('test students', () => {
 
 describe('courseworks import', () => {
   const exported = parseCsv(
-    '﻿Student,ID,SIS User ID,SIS Login ID,Root Account,Section,Quiz 1 (17),Current Score\r\n' +
+    '\uFEFFStudent,ID,SIS User ID,SIS Login ID,Root Account,Section,Quiz 1 (17),Current Score\r\n' +
       '    Points Possible,,,,,,6.00,(read only)\r\n' +
       '"Doe, Jane",1,111,ab1234,cw,ENGI 1006,5,80\r\n' +
-      'Lee Sam,2,222,cd5678,cw,ENGI 1006,6,90\r\n' +
-      'Test Student,3,,,cw,ENGI 1006,,\r\n' +
-      'Ng Kim,4,444,EF9012,cw,ENGI 1006,,\r\n',
+      '"Lee, Sam",2,222,cd5678,cw,ENGI 1006,6,90\r\n' +
+      'Test Student,3,,9f8e7d6c5b4a39281706f5e4d3c2b1a0deadbeef,cw,ENGI 1006,,\r\n',
   );
-  it('parses quoted fields and the BOM', () => {
-    expect(exported[0][0]).toBe('Student');
-    expect(exported[2][0]).toBe('Doe, Jane');
-  });
-  it('keeps the student columns, drops other assignments, fills scores by UNI', () => {
-    const r = courseworksImport(exported, new Map([['ab1234', 8.5], ['ef9012', 0], ['zz0000', 7]]), new Set(['ab1234', 'cd5678', 'ef9012']), 'Final Project Code Review', 10);
-    expect(r.rows[0]).toEqual(['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Root Account', 'Section', 'Final Project Code Review']);
-    expect(r.rows[1]).toEqual(['    Points Possible', '', '', '', '', '', 10]);
-    expect(r.rows[2]).toEqual(['Doe, Jane', '1', '111', 'ab1234', 'cw', 'ENGI 1006', 8.5]);
-    expect(r.rows[3][6]).toBeNull();
-    expect(r.rows[4][6]).toBeNull();
-    expect(r.rows[5][6]).toBe(0);
-    expect(r).toMatchObject({ filled: 2, blank: ['cd5678'], notOnHub: [], notInCourseworks: ['zz0000'] });
-    const csv = toCsv(r.rows);
-    expect(csv.startsWith('﻿Student,ID')).toBe(true);
-    expect(csv).toContain('"Doe, Jane",1,111,ab1234,cw,ENGI 1006,8.5\r\n');
-    expect(parseCsv(csv)[2][0]).toBe('Doe, Jane');
-  });
-  it('builds the file straight from the hub, matched by UNI', () => {
-    const r = courseworksFromHub([{ name: 'Sam Lee', uni: 'CD5678' }, { name: 'Jane Doe', uni: 'ab1234' }], new Map([['ab1234', 9.5]]), 'Final Project Code Review', 10);
-    expect(r.rows).toEqual([
-      ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', 'Final Project Code Review'],
-      ['Points Possible', '', '', '', '', 10],
-      ['Jane Doe', '', '', 'ab1234', '', 9.5],
-      ['Sam Lee', '', '', 'cd5678', '', null],
+  it('reads the student IDs from a Gradebook export', () => {
+    const ids = idsFromExport(exported);
+    expect(ids).toEqual([
+      { uni: 'ab1234', student: 'Doe, Jane', canvas_id: '1', sis_user_id: '111', root_account: 'cw', section: 'ENGI 1006' },
+      { uni: 'cd5678', student: 'Lee, Sam', canvas_id: '2', sis_user_id: '222', root_account: 'cw', section: 'ENGI 1006' },
     ]);
-    expect(r).toMatchObject({ filled: 1, blank: ['cd5678'] });
+  });
+  it('writes Courseworks columns from stored IDs, UNI-only when none are stored', () => {
+    const ids = new Map(idsFromExport(exported).map((c) => [c.uni, c]));
+    const r = courseworksExport(
+      [
+        { name: 'Jane Doe', uni: 'AB1234' },
+        { name: 'Sam Lee', uni: 'cd5678' },
+        { name: 'Kim Ng', uni: 'ef9012' },
+      ],
+      ids,
+      new Map([
+        ['ab1234', 8.5],
+        ['ef9012', 0],
+      ]),
+      'Final Project Code Review',
+      10,
+    );
+    expect(r.rows).toEqual([
+      ['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Root Account', 'Section', 'Final Project Code Review'],
+      ['Points Possible', '', '', '', '', '', 10],
+      ['Doe, Jane', '1', '111', 'ab1234', 'cw', 'ENGI 1006', 8.5],
+      ['Kim Ng', '', '', 'ef9012', '', '', 0],
+      ['Lee, Sam', '2', '222', 'cd5678', 'cw', 'ENGI 1006', null],
+    ]);
+    expect(r).toMatchObject({ filled: 2, blank: ['cd5678'], noIds: ['ef9012'] });
+    const csv = toCsv(r.rows);
+    expect(csv.startsWith('\uFEFFStudent,ID')).toBe(true);
+    expect(csv).toContain('"Doe, Jane",1,111,ab1234,cw,ENGI 1006,8.5\r\n');
   });
   it('refuses files that are not a Gradebook export', () => {
-    expect(() => courseworksImport(parseCsv('a,b\n1,2\n'), new Map(), new Set(), 'X', 10)).toThrow(/Courseworks/);
+    expect(() => idsFromExport(parseCsv('a,b\n1,2\n'))).toThrow(/Courseworks/);
   });
 });
