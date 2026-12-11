@@ -1,4 +1,5 @@
 // "Add to Google Calendar" links and .ics files for meetings.
+import { downloadFile } from './download';
 
 export interface CalendarMeeting {
   id: string;
@@ -108,11 +109,5 @@ export function buildIcs(m: CalendarMeeting, now = new Date()): string {
 }
 
 export function downloadIcs(m: CalendarMeeting) {
-  const blob = new Blob([buildIcs(m)], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `engi1006-code-review-${m.groupName.replace(/\W+/g, '-').toLowerCase()}.ics`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFile(`engi1006-code-review-${m.groupName.replace(/\W+/g, '-').toLowerCase()}.ics`, buildIcs(m), 'text/calendar;charset=utf-8');
 }

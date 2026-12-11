@@ -1,5 +1,6 @@
 // Minimal .xlsx writer: one sheet, strings and numbers, bold header row.
 // An .xlsx is a zip of XML parts; entries are stored uncompressed, which every reader accepts.
+import { downloadFile } from './download';
 
 export type Cell = string | number | null | undefined;
 
@@ -153,15 +154,5 @@ export function buildXlsx(rows: Cell[][], sheetName = 'Sheet1'): Uint8Array {
 }
 
 export function downloadXlsx(filename: string, rows: Cell[][], sheetName?: string) {
-  const blob = new Blob([buildXlsx(rows, sheetName) as BlobPart], {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFile(filename, buildXlsx(rows, sheetName) as BlobPart, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }

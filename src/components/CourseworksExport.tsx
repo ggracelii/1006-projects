@@ -3,20 +3,10 @@ import { courseworksExport, idsFromExport, parseCsv, toCsv, type CourseworksId, 
 import { exportFileName, maxFor, reviewTotal, scoreKey, writtenTotal, type RubricItem, type ScoreRow } from '../lib/grading';
 import { isTestGroup, isTestStudent } from '../lib/groups';
 import { fetchAll, must, supabase } from '../lib/supabase';
+import { downloadFile } from '../lib/download';
 import { ErrorMsg } from './ui';
 
 const COLUMN = 'Final Project Code Review';
-
-function download(filename: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 /** Hub students (no test students), their stored Courseworks IDs, and totals for submitted score sheets. */
 async function loadExport() {
@@ -83,7 +73,7 @@ export function useCourseworksExport() {
       const { students, totals, ids, incomplete, max } = await loadExport();
       const r = courseworksExport(students, ids, totals, COLUMN, max);
       const name = exportFileName('Courseworks', 'csv');
-      download(name, toCsv(r.rows));
+      downloadFile(name, toCsv(r.rows), 'text/csv;charset=utf-8');
       setResult({ ...r, incomplete: incomplete.filter((u) => totals.has(u)), max, file: name });
     } catch (e) {
       setErr(e);
