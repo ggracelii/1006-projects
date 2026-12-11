@@ -11,6 +11,9 @@ const SECTIONS: { key: RubricItem['section']; label: string }[] = [
   { key: 'code_review', label: 'Code review (individual)' },
 ];
 
+/** The full code review instructions (Google Doc). */
+const INSTRUCTIONS_URL = 'https://docs.google.com/document/d/1Ymc9LaGW-9BMM0OKcuIUS2iRtiE8bfNWhyd78OBdddw/edit?usp=sharing';
+
 export function RubricPage() {
   const subject = useSubject();
   const q = useRubric();
@@ -59,6 +62,20 @@ export function RubricPage() {
         )}
       </div>
       <ErrorMsg error={setUnlocked.error} />
+      <div className="card rubric-notes">
+        <a href={INSTRUCTIONS_URL} target="_blank" rel="noopener noreferrer" className="btn primary">
+          Open full code review instructions ↗
+        </a>
+        <ol>
+          <li>
+            <strong>Demo scores go directly into Gradescope.</strong> Code review scores are entered on this website.
+          </li>
+          <li>
+            <strong>Before each meeting,</strong> add the group’s students to the Gradescope submission if they aren’t already added, and
+            skim through the code quickly.
+          </li>
+        </ol>
+      </div>
       {SECTIONS.map((s) => {
         const list = items.filter((i) => i.section === s.key);
         return (
@@ -71,7 +88,7 @@ export function RubricPage() {
               <Empty>No items yet.</Empty>
             ) : (
               <div className="table-wrap">
-                <table>
+                <table className="rubric-table">
                   <thead>
                     <tr>
                       <th style={{ width: '3rem' }}>Order</th>
@@ -89,11 +106,7 @@ export function RubricPage() {
                           <td>{i.sort}</td>
                           <td>
                             <strong>{i.title}</strong>
-                            {i.description && (
-                              <div className="muted" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
-                                {i.description}
-                              </div>
-                            )}
+                            {i.description && <div className="muted rubric-desc">{i.description}</div>}
                             <Levels item={i} />
                           </td>
                           <td className="num">{i.max_points}</td>
@@ -233,12 +246,23 @@ function AddItem({ section, nextSort, onSaved }: { section: RubricItem['section'
 function Levels({ item }: { item: RubricItem }) {
   if (!item.levels?.length) return null;
   return (
-    <ul style={{ fontSize: '0.85rem', margin: '0.4rem 0 0', paddingLeft: '1.1rem' }}>
-      {item.levels.map((l, i) => (
-        <li key={i}>
-          <strong>{l.points}</strong> {l.description}
-        </li>
-      ))}
-    </ul>
+    <table className="rubric-levels">
+      <thead>
+        <tr>
+          <th className="num">Points</th>
+          <th>Level</th>
+        </tr>
+      </thead>
+      <tbody>
+        {item.levels.map((l, i) => (
+          <tr key={i}>
+            <td className="num">
+              <strong>{l.points}</strong>
+            </td>
+            <td>{l.description}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

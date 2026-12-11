@@ -323,3 +323,17 @@ th.num .sort-btn { justify-content: flex-end; }
 }
 .gs-pill.ok { color: var(--ok); border-color: #b9d6be; background: #eef6ef; }
 .gs-pill.error { color: var(--error); border-color: #e7b7b4; background: var(--error-soft); max-width: 28rem; }
+
+/* ── Rubric page ── */
+.rubric-notes { margin-bottom: 1.5rem; }
+.rubric-notes ol { margin: 0.85rem 0 0; padding-left: 1.25rem; line-height: 1.55; }
+.rubric-notes li + li { margin-top: 0.35rem; }
+.rubric-table td, .rubric-table th { height: auto; padding: 0.85rem 1rem; vertical-align: top; }
+.rubric-table th { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+.rubric-table td + td, .rubric-table th + th { border-left: 1px solid var(--border); }
+.rubric-table tbody tr:hover td { background: none; }
+.rubric-desc { font-size: 0.875rem; white-space: pre-wrap; line-height: 1.55; margin-top: 0.5rem; }
+.rubric-levels { margin-top: 0.85rem; border: 1px solid var(--border); border-radius: var(--radius); border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 0.85rem; }
+.rubric-levels th, .rubric-levels td { height: auto; padding: 0.55rem 0.75rem; vertical-align: top; line-height: 1.45; }
+.rubric-levels td + td, .rubric-levels th + th { border-left: 1px solid var(--border); }
+.rubric-levels th.num, .rubric-levels td.num { width: 4.5rem; }

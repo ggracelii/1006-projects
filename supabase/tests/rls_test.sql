@@ -513,4 +513,45 @@ reset role;
 rollback;
 \echo ok  courseworks ids
 
+-- ── Scores stay hidden from students (own and teammates') and from TAs of other groups ──
+begin;
+insert into public.score_sheets (group_id) values (test.gid(1));
+insert into public.scores (sheet_id, rubric_item_id, student_email, points)
+  select sh.id, ri.id, 'st001@columbia.edu', 1
+  from public.score_sheets sh, public.rubric_items ri
+  where sh.group_id = test.gid(1) and ri.section = 'code_review' order by ri.sort limit 1;
+insert into public.sheet_comments (sheet_id, student_email, body)
+  select id, 'st001@columbia.edu', 'private note' from public.score_sheets where group_id = test.gid(1);
+do $t$ begin assert (select count(*) from public.scores) >= 1, 'setup: a score exists'; end $t$;
+select test.login('st001@columbia.edu');   -- the scored student
+set role authenticated;
+do $t$ begin
+  assert (select count(*) from public.score_sheets) = 0, 'scored student sees no sheet';
+  assert (select count(*) from public.scores) = 0, 'scored student sees no scores';
+  assert (select count(*) from public.sheet_comments) = 0, 'scored student sees no comments';
+  assert (select count(*) from public.staff_group_overview()) = 0, 'scored student gets no totals';
+end $t$;
+reset role;
+select test.login('st002@columbia.edu');   -- a teammate
+set role authenticated;
+do $t$ begin
+  assert (select count(*) from public.scores) = 0, 'teammate sees no scores';
+  assert (select count(*) from public.sheet_comments) = 0, 'teammate sees no comments';
+end $t$;
+reset role;
+select test.login('ta02@columbia.edu');    -- TA of other groups
+set role authenticated;
+do $t$ begin
+  assert (select count(*) from public.score_sheets where group_id = test.gid(1)) = 0, 'other TA sees no sheet';
+  assert (select count(*) from public.scores) = 0, 'other TA sees no scores';
+  assert not exists (select 1 from public.staff_group_overview() where group_id = test.gid(1)), 'other TA gets no totals';
+end $t$;
+reset role;
+select test.login('ta01@columbia.edu');    -- the group's TA
+set role authenticated;
+do $t$ begin assert (select count(*) from public.scores) >= 1, 'group TA sees the scores'; end $t$;
+reset role;
+rollback;
+\echo ok  scores hidden from students, teammates, other TAs
+
 \echo ALL RLS TESTS PASSED
