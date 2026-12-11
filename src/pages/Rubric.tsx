@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type DragEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSubject } from '../lib/auth';
 import { useRubric, useSettings } from '../lib/queries';
@@ -7,7 +7,6 @@ import { maxFor, sortRubric, type RubricItem } from '../lib/grading';
 import { ConfirmButton, Empty, ErrorMsg, Loading } from '../components/ui';
 
 const SECTIONS: { key: RubricItem['section']; label: string }[] = [
-  { key: 'written_code', label: 'Written code (group)' },
   { key: 'code_review', label: 'Code review (individual)' },
 ];
 
@@ -20,6 +19,10 @@ export function RubricPage() {
   const settings = useSettings();
   const qc = useQueryClient();
   const isAdmin = subject.role === 'admin' && !subject.readOnly;
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropId, setDropId] = useState<string | null>(null);
   const items = sortRubric(q.data ?? []);
   const unlocked = settings.data?.rubric_unlocked ?? false;
   const refresh = () => qc.invalidateQueries({ queryKey: ['rubric'] });
@@ -28,6 +31,36 @@ export function RubricPage() {
     mutationFn: async (v: boolean) => must(await supabase.from('settings').update({ rubric_unlocked: v }).eq('id', true)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
   });
+  const reorder = useMutation({
+    mutationFn: async (ids: string[]) => {
+      await Promise.all(ids.map(async (id, index) => must(await supabase.from('rubric_items').update({ sort: index + 1 }).eq('id', id))));
+    },
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: ['rubric'] });
+      const previous = qc.getQueryData<RubricItem[]>(['rubric']);
+      qc.setQueryData<RubricItem[]>(['rubric'], (current) =>
+        current?.map((item) => {
+          const index = ids.indexOf(item.id);
+          return index < 0 ? item : { ...item, sort: index + 1 };
+        }),
+      );
+      return { previous };
+    },
+    onError: (_error, _ids, context) => qc.setQueryData(['rubric'], context?.previous),
+    onSettled: refresh,
+  });
+
+  const moveItem = (list: RubricItem[], sourceId: string, targetId: string, after: boolean) => {
+    const ids = list.map((item) => item.id);
+    const from = ids.indexOf(sourceId);
+    const target = ids.indexOf(targetId);
+    if (from < 0 || target < 0 || from === target) return;
+    ids.splice(from, 1);
+    const insertAt = target + (after ? 1 : 0) - (from < target + (after ? 1 : 0) ? 1 : 0);
+    ids.splice(insertAt, 0, sourceId);
+    if (ids.every((id, index) => id === list[index].id)) return;
+    reorder.mutate(ids);
+  };
 
   if (q.isLoading) return <Loading />;
   if (q.error) return <ErrorMsg error={q.error} />;
@@ -62,6 +95,7 @@ export function RubricPage() {
         )}
       </div>
       <ErrorMsg error={setUnlocked.error} />
+      <ErrorMsg error={reorder.error} />
       <div className="card rubric-notes">
         <a href={INSTRUCTIONS_URL} target="_blank" rel="noopener noreferrer" className="btn primary">
           Open full code review instructions ↗
@@ -82,9 +116,16 @@ export function RubricPage() {
           <div className="section" key={s.key}>
             <div className="spread">
               <h2>{s.label}</h2>
-              <span className="muted">{maxFor(items, s.key)} points</span>
+              <div className="row">
+                <span className="muted">{maxFor(items, s.key)} points</span>
+                {isAdmin && (
+                  <button type="button" onClick={() => { setEditing(!editing); setAdding(false); }}>
+                    {editing ? 'Done editing' : 'Edit rubric'}
+                  </button>
+                )}
+              </div>
             </div>
-            {list.length === 0 ? (
+            {list.length === 0 && !editing ? (
               <Empty>No items yet.</Empty>
             ) : (
               <div className="table-wrap">
@@ -92,14 +133,45 @@ export function RubricPage() {
                   <thead>
                     <tr>
                       <th>Item</th>
-                      <th>Description / instructions</th>
-                      {isAdmin && <th />}
+                      <th>Description / Instructions</th>
+                      {editing && <th><span className="sr-only">Actions</span></th>}
                     </tr>
                   </thead>
                   <tbody>
                     {list.map((i) =>
-                      isAdmin ? (
-                        <EditRow key={i.id} item={i} onSaved={refresh} />
+                      editing ? (
+                        <EditRow
+                          key={i.id}
+                          item={i}
+                          onSaved={refresh}
+                          dragging={draggingId === i.id}
+                          dropTarget={dropId === i.id}
+                          dragEnabled={!reorder.isPending}
+                          onMoveBy={(delta) => {
+                            const index = list.findIndex((item) => item.id === i.id);
+                            const neighbor = list[index + delta];
+                            if (neighbor) moveItem(list, i.id, neighbor.id, delta > 0);
+                          }}
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', i.id);
+                            setDraggingId(i.id);
+                          }}
+                          onDragEnd={() => { setDraggingId(null); setDropId(null); }}
+                          onDragOver={(e) => {
+                            if (draggingId && draggingId !== i.id) {
+                              e.preventDefault();
+                              setDropId(i.id);
+                            }
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            const bounds = e.currentTarget.getBoundingClientRect();
+                            moveItem(list, draggingId ?? '', i.id, e.clientY > bounds.top + bounds.height / 2);
+                            setDraggingId(null);
+                            setDropId(null);
+                          }}
+                        />
                       ) : (
                         <tr key={i.id}>
                           <th scope="row">{i.title}</th>
@@ -110,11 +182,23 @@ export function RubricPage() {
                         </tr>
                       ),
                     )}
+                    {editing && adding && (
+                      <AddItem
+                        section={s.key}
+                        nextSort={(list.at(-1)?.sort ?? 0) + 1}
+                        onAdded={() => { setAdding(false); refresh(); }}
+                        onCancel={() => setAdding(false)}
+                      />
+                    )}
                   </tbody>
                 </table>
               </div>
             )}
-            {isAdmin && <AddItem section={s.key} nextSort={(list.at(-1)?.sort ?? 0) + 1} onSaved={refresh} />}
+            {editing && !adding && (
+              <button type="button" className="rubric-add-row" aria-label="Add rubric row" title="Add row" onClick={() => setAdding(true)}>
+                +
+              </button>
+            )}
           </div>
         );
       })}
@@ -122,7 +206,18 @@ export function RubricPage() {
   );
 }
 
-function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
+function EditRow({ item, onSaved, dragging, dropTarget, dragEnabled, onMoveBy, onDragStart, onDragEnd, onDragOver, onDrop }: {
+  item: RubricItem;
+  onSaved: () => void;
+  dragging: boolean;
+  dropTarget: boolean;
+  dragEnabled: boolean;
+  onMoveBy: (delta: number) => void;
+  onDragStart: (event: DragEvent<HTMLButtonElement>) => void;
+  onDragEnd: () => void;
+  onDragOver: (event: DragEvent<HTMLTableRowElement>) => void;
+  onDrop: (event: DragEvent<HTMLTableRowElement>) => void;
+}) {
   const [title, setTitle] = useState(item.title);
   const [desc, setDesc] = useState(item.description ?? '');
   const [max, setMax] = useState(String(item.max_points));
@@ -138,14 +233,34 @@ function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
   });
   const dirty = title !== item.title || desc !== (item.description ?? '') || Number(max) !== Number(item.max_points);
   return (
-    <tr>
+    <tr className={`${dragging ? 'rubric-dragging' : ''} ${dropTarget ? 'rubric-drop-target' : ''}`} onDragOver={onDragOver} onDrop={onDrop}>
       <td style={{ verticalAlign: 'top', paddingTop: 6 }}>
-        <input type="text" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <div className="rubric-title-edit">
+          <button
+            type="button"
+            className="rubric-drag-handle"
+            draggable={dragEnabled}
+            disabled={!dragEnabled}
+            aria-label={`Reorder ${item.title}`}
+            title="Drag to reorder, or use arrow keys"
+            onDragStart={onDragStart}
+            onDragEnd={onDragEnd}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                onMoveBy(e.key === 'ArrowUp' ? -1 : 1);
+              }
+            }}
+          >
+            ⋮⋮
+          </button>
+          <input type="text" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </div>
       </td>
       <td style={{ paddingTop: 6, paddingBottom: 6 }}>
         <textarea
-          aria-label="Description / instructions"
-          placeholder="Description / instructions"
+          aria-label="Description / Instructions"
+          placeholder="Description / Instructions"
           value={desc}
           onChange={(e) => setDesc(e.target.value)}
           rows={desc.includes('\n') ? 6 : 2}
@@ -188,56 +303,41 @@ function EditRow({ item, onSaved }: { item: RubricItem; onSaved: () => void }) {
   );
 }
 
-function AddItem({ section, nextSort, onSaved }: { section: RubricItem['section']; nextSort: number; onSaved: () => void }) {
+function AddItem({ section, nextSort, onAdded, onCancel }: { section: RubricItem['section']; nextSort: number; onAdded: () => void; onCancel: () => void }) {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [max, setMax] = useState('');
   const add = useMutation({
     mutationFn: async () =>
       must(await supabase.from('rubric_items').insert({ section, title: title.trim(), description: desc.trim() || null, max_points: Number(max), sort: nextSort })),
-    onSuccess: () => {
-      setTitle('');
-      setDesc('');
-      setMax('');
-      onSaved();
-    },
+    onSuccess: onAdded,
   });
   return (
-    <form
-      className="row"
-      style={{ marginTop: '0.75rem', alignItems: 'flex-end' }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        add.mutate();
-      }}
-    >
-      <div style={{ flex: 1, minWidth: 200 }}>
-        <label htmlFor={`add-${section}`}>New item title</label>
-        <input id={`add-${section}`} type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div style={{ flex: 2, minWidth: 240 }}>
-        <label htmlFor={`adddesc-${section}`}>Description / instructions</label>
-        <textarea id={`adddesc-${section}`} value={desc} onChange={(e) => setDesc(e.target.value)} rows={2} />
-      </div>
-      <div>
-        <label htmlFor={`addmax-${section}`}>Max points</label>
-        <input
-          id={`addmax-${section}`}
-          type="number"
-          min={0.5}
-          step={0.5}
-          value={max}
-          onChange={(e) => setMax(e.target.value)}
-          style={{ width: '6rem' }}
+    <tr>
+      <td>
+        <input aria-label="New item title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </td>
+      <td>
+        <textarea
+          aria-label="New item description / instructions"
+          placeholder="Description / Instructions"
+          value={desc}
+          onChange={(e) => setDesc(e.target.value)}
+          rows={2}
         />
-      </div>
-      <button type="submit" disabled={!title.trim() || !(Number(max) > 0) || add.isPending}>
-        Add item
-      </button>
-      <div style={{ flexBasis: '100%' }}>
+        <label className="rubric-max-label">
+          Max points{' '}
+          <input type="number" min={0.5} step={0.5} value={max} onChange={(e) => setMax(e.target.value)} />
+        </label>
         <ErrorMsg error={add.error} />
-      </div>
-    </form>
+      </td>
+      <td className="rubric-row-actions">
+        <button type="button" onClick={() => add.mutate()} disabled={!title.trim() || !(Number(max) > 0) || add.isPending}>
+          Add
+        </button>{' '}
+        <button type="button" onClick={onCancel} disabled={add.isPending}>Cancel</button>
+      </td>
+    </tr>
   );
 }
 
