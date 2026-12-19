@@ -169,6 +169,13 @@ select test.fails($$update public.scores set points = 99 where student_email is 
 select test.fails($$insert into public.scores (sheet_id, rubric_item_id, student_email, points) select s.id, r.id, 'st004@columbia.edu', 1 from public.score_sheets s, public.rubric_items r where r.title = 'Answers questions'$$, 'Code-review items need%');
 select test.fails($$insert into public.scores (sheet_id, rubric_item_id, student_email, points) select s.id, r.id, null, 1 from public.score_sheets s, public.rubric_items r where r.title = 'Correctness'$$, '%scores_unique%');
 insert into public.sheet_comments (sheet_id, student_email, body) select id, null, 'Solid project' from public.score_sheets;
+-- Submitting needs every question scored for every student (or the student marked no show)
+select test.fails($$select public.submit_score_sheet(test.gid(1))$$, '% still blank.%');
+insert into public.scores (sheet_id, rubric_item_id, student_email, points)
+select s.id, r.id, m.email, 0 from public.score_sheets s cross join public.rubric_items r
+left join public.group_members m on m.group_id = s.group_id and r.section = 'code_review'
+where s.group_id = test.gid(1) and (r.section = 'written_code' or m.email is not null)
+on conflict do nothing;
 select public.submit_score_sheet(test.gid(1));
 do $t$ begin
   assert test.rows($$update public.scores set points = 1$$) = 0, 'TA cannot edit after submit';
@@ -253,9 +260,16 @@ end $t$;
 select test.fails($$update public.rubric_items set max_points = 1 where title = 'Correctness (edited)'$$, 'Max points cannot be below%');
 select test.fails($$delete from public.rubric_items where title = 'Correctness (edited)'$$, 'Cannot delete a rubric item with scores%');
 select public.reopen_score_sheet(test.gid(1));
-update public.scores set points = 7 where student_email is null;
+update public.scores set points = 7 where student_email is null and rubric_item_id = (select id from public.rubric_items where title = 'Correctness (edited)');
+-- The new 'Tests' item is blank, so resubmitting needs it scored
+select test.fails($$select public.submit_score_sheet(test.gid(1))$$, '1 score is still blank.%');
+insert into public.scores (sheet_id, rubric_item_id, student_email, points)
+select s.id, r.id, m.email, 0 from public.score_sheets s cross join public.rubric_items r
+left join public.group_members m on m.group_id = s.group_id and r.section = 'code_review'
+where s.group_id = test.gid(1) and (r.section = 'written_code' or m.email is not null)
+on conflict do nothing;
 select public.submit_score_sheet(test.gid(1));
-update public.scores set points = 6 where student_email is null;  -- admin edit after submit: allowed + audited
+update public.scores set points = 6 where student_email is null and rubric_item_id = (select id from public.rubric_items where title = 'Correctness (edited)');  -- admin edit after submit: allowed + audited
 do $t$ begin
   assert exists (select 1 from public.audit_log where entity = 'scores' and action = 'update'), 'post-submit score edit audited';
 end $t$;

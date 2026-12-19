@@ -285,7 +285,13 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
   const wMax = maxFor(items, 'written_code');
   const rMax = maxFor(items, 'code_review');
   const blank = (email: string | null, list: RubricItem[]) => list.filter((i) => local.get(scoreKey(i.id, email))?.points == null).length;
-  const blanks = blank(null, written) + students.reduce((t, s) => t + blank(s.email, review), 0);
+  /** Blank questions for a student; a no-show has none (their scores are 0). */
+  const studentBlanks = (email: string) => (noShows.has(email.toLowerCase()) ? 0 : blank(email, review));
+  const writtenBlanks = blank(null, written);
+  const blanks = writtenBlanks + students.reduce((t, s) => t + studentBlanks(s.email), 0);
+  // Every question needs a score for every student (or a no-show) before submitting, unless the review
+  // is marked incomplete. The database checks the same rule.
+  const mustFill = blanks > 0 && !sheet?.incomplete;
 
   const tabs = [
     ...students.map((s, i) => ({ key: s.email, label: `${i + 1}. ${s.display_name}`, person: s })),
@@ -403,25 +409,35 @@ export function ScoreSheet({ group, people, subject }: { group: Group; people: G
                     {written.length > 0 && (
                       <li>
                         Written code: {fmtPts(wTotal)} / {wMax}
+                        {writtenBlanks > 0 && <BlankNote n={writtenBlanks} />}
                       </li>
                     )}
                     {students.map((s) => (
                       <li key={s.email}>
                         {s.display_name}: {fmtPts(reviewTotal(review, scoreMap, s.email))} / {rMax}
                         {noShows.has(s.email.toLowerCase()) && ' (no show)'}
+                        {studentBlanks(s.email) > 0 && <BlankNote n={studentBlanks(s.email)} />}
                       </li>
                     ))}
                   </ul>
-                  {sheet?.incomplete && <p>This review is marked incomplete.</p>}
-                  {blanks > 0 && (
-                    <p className="error-text">
-                      {blanks} question{blanks === 1 ? ' is' : 's are'} still blank.
+                  {sheet?.incomplete && (
+                    <p>
+                      This review is marked incomplete
+                      {blanks > 0 && `, so it can be submitted with ${blanks} blank question${blanks === 1 ? '' : 's'}`}.
                     </p>
                   )}
-                  <p>After submitting, only a head TA can reopen the sheet.</p>
+                  {mustFill ? (
+                    <p className="error-text">
+                      Can't submit yet: {blanks} question{blanks === 1 ? ' is' : 's are'} still blank. Give every student a score for every
+                      question, or mark the student no show.
+                    </p>
+                  ) : (
+                    <p>After submitting, only a head TA can reopen the sheet.</p>
+                  )}
                 </>
               }
               confirmLabel="Submit scores"
+              confirmDisabled={mustFill}
               disabled={state === 'saving' || state === 'error'}
               onConfirm={() => submit.mutateAsync()}
             />
@@ -748,6 +764,10 @@ type ItemStatus = { kind: 'typing' } | { kind: 'saving' } | { kind: 'saved'; at:
 const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
 
 /** "✓ Saved 2:14:05 PM" / "Saving…" / "Not saved: …" next to a question or comment. */
+function BlankNote({ n }: { n: number }) {
+  return <span className="error-text"> · {n} blank</span>;
+}
+
 function StatusText({ status }: { status?: ItemStatus }) {
   if (!status) return null;
   if (status.kind === 'typing') return <span className="gs-status muted">Unsaved changes…</span>;
