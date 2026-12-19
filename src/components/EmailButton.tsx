@@ -89,14 +89,11 @@ export function EmailButton({
           onOpened?.();
           return;
         }
-        // Open the tab during the click (so it isn't blocked), then point it at Gmail once the clipboard is ready.
-        // If copying fails, the draft gets the plain-text body instead.
-        const tab = window.open('', '_blank');
-        if (tab) tab.opener = null;
-        void copyFormatted(email.body).then((ok) => {
-          const url = ok ? gmailComposeUrl({ ...email, body: '' }, bcc, realProfile?.email) : full;
-          if (tab) tab.location.href = url;
-          else window.open(url, '_blank', 'noopener');
+        // Copy first, while this page still has focus (Chrome stalls a clipboard write once another tab is in
+        // front), then open Gmail; the click still counts for a few seconds, so the tab isn't blocked.
+        // If copying fails or takes too long, the draft gets the plain-text body instead.
+        void Promise.race([copyFormatted(email.body), new Promise<boolean>((r) => setTimeout(() => r(false), 1500))]).then((ok) => {
+          window.open(ok ? gmailComposeUrl({ ...email, body: '' }, bcc, realProfile?.email) : full, '_blank', 'noopener');
           onOpened?.();
         });
       }}
