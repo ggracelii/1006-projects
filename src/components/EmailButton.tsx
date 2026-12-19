@@ -128,7 +128,21 @@ export function EmailButton({
             }}
           >
             Open the Gmail draft ↗
-          </a>
+          </a>{' '}
+          or{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              onOpened?.();
+              // Give the "sent" tick a moment to save before this tab leaves for Gmail.
+              const url = blockedUrl;
+              setTimeout(() => window.location.assign(url), 700);
+            }}
+          >
+            open it in this tab
+          </button>{' '}
+          (use Back to return here).
         </span>
       )}
     </>
