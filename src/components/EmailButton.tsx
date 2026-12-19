@@ -36,6 +36,19 @@ export function EmailButton({
 }) {
   const { realProfile } = useAuth();
   const [copied, setCopied] = useState(false);
+  // Set when the browser blocked the new tab: shown as a link to click instead (a clicked link isn't blocked).
+  const [blockedUrl, setBlockedUrl] = useState<string | null>(null);
+  /** Opens Gmail in a new tab; false if the browser's pop-up blocker stopped it. */
+  const openTab = (url: string) => {
+    const tab = window.open(url, '_blank');
+    if (!tab) {
+      setBlockedUrl(url);
+      return false;
+    }
+    tab.opener = null;
+    setBlockedUrl(null);
+    return true;
+  };
   const bcc = [...new Set(recipients.map((r) => r.email))];
   const full = gmailComposeUrl(email, bcc, realProfile?.email);
   const fits = full.length <= MAX_URL;
@@ -44,7 +57,7 @@ export function EmailButton({
     await navigator.clipboard.writeText(bcc.join(', '));
     setCopied(true);
   };
-  return (
+  const button = (
     <ConfirmButton
       label={label}
       title="This is a template email"
@@ -83,23 +96,41 @@ export function EmailButton({
       disabled={n === 0}
       confirmDisabled={!fits && !copied}
       onConfirm={() => {
+        let url: string;
         if (!fits) {
           // The clipboard holds the Bcc list here, so the body goes in the link as plain text.
-          window.open(gmailComposeUrl(email, [], realProfile?.email), '_blank', 'noopener');
-          onOpened?.();
-          return;
-        }
-        // Start the copy and open Gmail in the same click: opening it later (after the copy) gets the tab
-        // stopped by the popup blocker, and opening it first stalls the copy. Browsers without rich
-        // clipboard support get the plain-text body in the link instead.
-        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-          window.open(full, '_blank', 'noopener');
+          url = gmailComposeUrl(email, [], realProfile?.email);
+        } else if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
+          url = full;
         } else {
+          // Start the copy and open Gmail in the same click: opening it later (after the copy) gets the tab
+          // stopped by the popup blocker, and opening it first stalls the copy.
           void copyFormatted(email.body);
-          window.open(gmailComposeUrl({ ...email, body: '' }, bcc, realProfile?.email), '_blank', 'noopener');
+          url = gmailComposeUrl({ ...email, body: '' }, bcc, realProfile?.email);
         }
-        onOpened?.();
+        if (openTab(url)) onOpened?.();
       }}
     />
+  );
+  return (
+    <>
+      {button}
+      {blockedUrl && (
+        <span className="error-text" role="alert">
+          Your browser blocked the Gmail tab.{' '}
+          <a
+            href={blockedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              setBlockedUrl(null);
+              onOpened?.();
+            }}
+          >
+            Open the Gmail draft ↗
+          </a>
+        </span>
+      )}
+    </>
   );
 }
