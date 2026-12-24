@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, useSubject } from '../lib/auth';
 import { useOverview } from '../lib/queries';
@@ -259,6 +259,8 @@ interface PersonRow {
   preferred_name: string | null;
   profile_id: string | null;
   group: string;
+  /** The student's group, for linking to it. */
+  group_id: string | null;
 }
 
 export function AdminPeople() {
@@ -280,6 +282,7 @@ export function AdminPeople() {
       const gname = new Map(groups.map((g) => [g.id, g.name]));
       const prof = new Map(profiles.map((p) => [p.email, p]));
       const grp = new Map(members.map((m) => [m.email, gname.get(m.group_id) ?? '']));
+      const gidOf = new Map(members.map((m) => [m.email, m.group_id]));
       const taCount = new Map<string, number>();
       for (const t of tas) taCount.set(t.ta_email, (taCount.get(t.ta_email) ?? 0) + 1);
       return roster
@@ -288,6 +291,7 @@ export function AdminPeople() {
           preferred_name: prof.get(r.email)?.preferred_name ?? null,
           profile_id: prof.get(r.email)?.id ?? null,
           group: r.role === 'student' ? (grp.get(r.email) ?? '') : taCount.get(r.email) ? `${taCount.get(r.email)} groups` : '',
+          group_id: r.role === 'student' ? (gidOf.get(r.email) ?? null) : null,
         }))
         .sort((a, b) => a.role.localeCompare(b.role) || a.legal_name.localeCompare(b.legal_name));
     },
@@ -391,7 +395,15 @@ export function AdminPeople() {
                       <option value="admin">admin</option>
                     </select>
                   </td>
-                  <td style={{ fontSize: '0.85rem' }}>{p.group ? groupLabel(p.group) : <span className="faint">—</span>}</td>
+                  <td style={{ fontSize: '0.85rem' }}>
+                    {p.group_id ? (
+                      <Link to={`/groups/${p.group_id}`}>{groupLabel(p.group)}</Link>
+                    ) : p.group ? (
+                      groupLabel(p.group)
+                    ) : (
+                      <span className="faint">—</span>
+                    )}
+                  </td>
                   <td>{p.profile_id ? 'Yes' : <span className="muted">No</span>}</td>
                   <td style={{ textAlign: 'right' }}>
                     {p.role !== 'admin' && (
